@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { font-family: 'Tajawal', system-ui, sans-serif; color: #fff; background: #14532d; position: relative; }
+  .bg { position: absolute; inset: 0; background:
+      radial-gradient(700px 400px at 85% 0%, rgba(22,163,74,.55) 0%, rgba(22,163,74,0) 65%),
+      radial-gradient(600px 400px at 0% 100%, rgba(74,222,128,.25) 0%, rgba(74,222,128,0) 60%); }
+  svg.road { position: absolute; left: 0; bottom: 0; width: 1200px; height: 180px; }
+  .wrap { position: absolute; inset: 0; padding: 44px 64px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { width: 64px; height: 64px; border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .brand span { font-size: 26px; font-weight: 800; color: #dcfce7; }
+  .tag { margin-top: 8px; font-size: 25px; font-weight: 700; color: #86efac; line-height: 1.3; }
+  h1 { font-size: 88px; font-weight: 900; line-height: 1.15; }
+  .sub { font-size: 25px; line-height: 1.5; max-width: 700px; color: #dcfce7; font-weight: 500; }
+  .sub b { color: #fff; }
+  .sub em { font-style: normal; color: #fecaca; font-weight: 800; }
+  .pills { margin-top: 6px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .pill { background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.25); border-radius: 999px; padding: 9px 20px; font-size: 21px; font-weight: 700; line-height: 1.3; }
+  .cta { position: absolute; bottom: 46px; left: 64px; background: #fff; color: #14532d; border-radius: 999px; padding: 14px 30px; font-size: 26px; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .free { position: absolute; bottom: 118px; left: 64px; font-size: 21px; color: #bbf7d0; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <svg class="road" viewBox="0 0 1200 180" fill="none">
+    <path d="M-20 120 C 200 80, 320 150, 560 115 S 960 40, 1220 90" stroke="rgba(255,255,255,.32)" stroke-width="12" stroke-dasharray="26 20" stroke-linecap="round"/>
+    <path d="M560 115 S 740 84, 840 70" stroke="#f87171" stroke-width="14" stroke-linecap="round"/>
+    <g fill="#4ade80" stroke="#14532d" stroke-width="5">
+      <circle cx="130" cy="106" r="17"/><circle cx="360" cy="128" r="17"/><circle cx="560" cy="115" r="17"/><circle cx="980" cy="58" r="17"/><circle cx="1140" cy="78" r="17"/>
+    </g>
+    <text x="700" y="140" fill="#fecaca" font-family="Tajawal" font-size="26" font-weight="800" text-anchor="middle">لا محطة هنا</text>
+  </svg>
+  <div class="wrap">
+    <div class="brand"><img src="/logo-original.png" alt=""><span>المحطة التقنية</span></div>
+    <div class="tag">جديد — للجميع اليوم</div>
+    <h1>مساعد الطريق</h1>
+    <p class="sub">اختر رحلتك بين مدن الأنبار وبغداد والمنافذ، فتعرف <b>أين تقف المحطات على طريقك</b> — <em>وأين لا تقف واحدة</em>، قبل أن تتحرّك.</p>
+    <div class="pills">
+      <span class="pill">🛣 كلّ الطرق الرئيسية</span>
+      <span class="pill">⛽ المحطات المعتمدة ببطاقتها</span>
+      <span class="pill">📍 الطريق إليها بضغطة</span>
+    </div>
+  </div>
+  <div class="free">مجّاناً · بلا حساب</div>
+  <div class="cta" dir="ltr">muhta.online/road</div>
+</body>
+</html>
