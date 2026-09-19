@@ -1,0 +1,13 @@
+# سياقُ البناء على الخادم الخاصّ (deploy/vps/Dockerfile): ما لا يدخل الصورة
+# لا يُرسل إلى Docker أصلاً — node_modules وحدَها مئاتُ الميغابايتات.
+node_modules
+.next
+out
+.git
+android
+ios
+docs
+.playwright-mcp
+*.log
+.env*
+tsconfig.tsbuildinfo
