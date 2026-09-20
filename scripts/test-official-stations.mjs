@@ -6,9 +6,10 @@
 // الأسطرُ أدناه من جدول ١٥ و١٦ أيلول كما وصل حرفاً: الاسمُ ثمّ المدينةُ ثمّ
 // بقايا الوقود الآخر في خانةٍ واحدة.
 import assert from 'node:assert/strict';
-import { officialFor } from '../lib/officialStations.ts';
+import { CITY_WORDS, officialFor } from '../lib/officialStations.ts';
 import { cityInText, matchLine, readManualLine } from '../lib/schedule.ts';
-import { shortAddress } from '../lib/scheduleRoute.ts';
+import { isAnbarCity, shortAddress } from '../lib/scheduleRoute.ts';
+import { ANBAR_CITY_NAMES, CITY_NAMES, PLATFORM_CITIES } from '../lib/cities.ts';
 
 let n = 0;
 const ok = (label, fn) => {
@@ -177,6 +178,35 @@ ok('و«العامرية» مختصرةً هي عامرية الفلوجة — �
   assert.equal(matchLine(one.name, []).city, 'عامرية الفلوجة');
   // والاسمُ الكاملُ يبقى كما كان يُقرأ
   assert.equal(cityInText('عامرية الفلوجة'), 'عامرية الفلوجة');
+});
+
+// ── مدينةٌ خارج الأنبار، مفتوحةٌ للتسجيل ─────────────────────────────────
+//
+// «أريد إتاحة المجال للمحطات من منطقة أبو غريب بالتسجيل» — صاحبُ المنصّة،
+// ٢٠ أيلول. وهي في بغداد، وجدولُ التوزيع أنباريّ — فالفصلُ لا بدّ منه، وهذه
+// الفحوصُ تحرسه.
+console.log('أبو غريب — تُسجَّل ولا تُطابَق:');
+ok('في قوائم الاختيار، لا في مدن الأنبار', () => {
+  assert.ok(CITY_NAMES.includes('أبو غريب'));
+  assert.ok(PLATFORM_CITIES.some((c) => c.name === 'أبو غريب'));
+  assert.ok(!ANBAR_CITY_NAMES.includes('أبو غريب'));
+  assert.equal(isAnbarCity('أبو غريب'), false);
+  // ومدنُ الأنبار كما كانت — لم تُفقد واحدة
+  for (const c of ANBAR_CITY_NAMES) assert.ok(isAnbarCity(c), c);
+});
+ok('ومحطاتُها السّتُّ لا تدخل مرشَّحي الجدول', () => {
+  for (const q of ['جوهرة العدنان', 'محطة تاج الهدى', 'محطة وقود السلاميات']) {
+    const m = matchLine(q, []);
+    assert.equal(m.stationId, null, q);
+    assert.ok(m.score < 55, `«${q}» بلغت ${m.score}`);
+  }
+  assert.equal(cityInText('محطة في أبو غريب'), null);
+});
+ok('و«ابو» ليست كلمةَ مدينة — «نفط ابو عمر» في الرمادي تبقى كاملة', () => {
+  assert.ok(!CITY_WORDS.has('ابو'));
+  const m = matchLine('نفط ابو عمر', []);
+  assert.equal(m.city, 'الرمادي');
+  assert.equal(m.name, 'نفط ابو عمر');
 });
 
 console.log(`\n${n} فحصاً مرّت.`);

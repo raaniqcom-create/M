@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ANBAR_CITIES } from '@/lib/cities';
+import { PLATFORM_CITIES } from '@/lib/cities';
 import { PRODUCT_LABELS } from '@/lib/products';
 import { plural } from '@/lib/freshness';
 import { Sheet } from './Sheet';
@@ -128,7 +128,7 @@ export function ScopeBar({
             (مقياسُ الرأس نفسُه)، والخالياتُ سطرٌ واحدٌ يعدّها — لا تُحذف من
             الورقة كلّيّاً: من في النخيب يقرأ أنّ مدينتَه على الطريق. */}
         <div className="grid grid-cols-2 gap-2">
-          {ANBAR_CITIES.filter((c) => (cityCounts.get(c.name) ?? 0) > 0).map((c) => {
+          {PLATFORM_CITIES.filter((c) => (cityCounts.get(c.name) ?? 0) > 0).map((c) => {
             const n = cityNow.get(c.name) ?? 0;
             const on = !allAnbar && !!active?.includes(c.name);
             return (
@@ -171,10 +171,10 @@ export function ScopeBar({
             كل الأنبار · {[...cityNow.values()].reduce((a, b) => a + b, 0)} فيها وقودٌ الآن
           </button>
         </div>
-        {ANBAR_CITIES.some((c) => !(cityCounts.get(c.name) ?? 0)) && (
+        {PLATFORM_CITIES.some((c) => !(cityCounts.get(c.name) ?? 0)) && (
           <p className="mt-2 text-center text-[11px] text-slate-400">
             و{plural(
-              ANBAR_CITIES.filter((c) => !(cityCounts.get(c.name) ?? 0)).length,
+              PLATFORM_CITIES.filter((c) => !(cityCounts.get(c.name) ?? 0)).length,
               'مدينة واحدة',
               'مدينتان',
               'مدن',

@@ -1,6 +1,6 @@
 import { PRODUCT_LABELS } from './products.ts';
 import { metresBetween, normalizeName, searchKnownFuel } from './nearbyFuel.ts';
-import { CITY_NAMES } from './cities.ts';
+import { ANBAR_CITY_NAMES } from './cities.ts';
 import { CITY_WORDS, officialFor } from './officialStations.ts';
 import { isAnbarCity } from './scheduleRoute.ts';
 import type { FuelProduct } from '../types/database.ts';
@@ -404,7 +404,8 @@ const GENERIC_WORDS = new Set(['الحكوميه', 'الاهليه', 'الرئي
 //
 // ولا يُحلّ بحدود الكلمات: `` في جافاسكربت لا تقع بين حرفين عربيّين
 // (`lib/nearbyFuel.ts:84`).
-const CITIES_BY_LENGTH = [...CITY_NAMES]
+// وجدولُ التوزيع أنباريٌّ — فلا تُقرأ منه مدينةٌ فُتحت للتسجيل خارجه.
+const CITIES_BY_LENGTH = [...ANBAR_CITY_NAMES]
   .filter((c) => c !== 'عنة')
   .sort((a, b) => b.length - a.length);
 

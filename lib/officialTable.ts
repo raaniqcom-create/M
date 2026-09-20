@@ -20,7 +20,7 @@
 // ليلةَ ٢٠٢٦-٠٩-٠٨ اختلط جدولان في تاريخٍ واحد لأنّ التاريخَ كان يُرجَّح بساعة
 // اللصق. والكتابُ يقول يومَه بنصّه — فيُقرأ ولا يُخمَّن. وإن لم يُقرأ **لم
 // يُخترع**: تُعرض المعاينةُ بلا تاريخٍ وزرُّ 📅 يضبطه.
-import { CITY_NAMES } from './cities.ts';
+import { ANBAR_CITY_NAMES } from './cities.ts';
 import {
   cityInText,
   lineProduct,
@@ -139,7 +139,7 @@ export function cityFromDistrict(cell: string): string | null {
   // فبقيت هنا، حيث الخانةُ خانةُ قضاءٍ لا كلامٌ حرّ.
   const known = (s: string) => {
     const k = normalizeName(s);
-    return CITY_NAMES.find((c) => normalizeName(c) === k) ?? OFFICIAL_MAP.get(k) ?? null;
+    return ANBAR_CITY_NAMES.find((c) => normalizeName(c) === k) ?? OFFICIAL_MAP.get(k) ?? null;
   };
 
   for (let i = parts.length - 1; i >= 0; i--) {

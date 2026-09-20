@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_ORDER } from '@/lib/products';
-import { ANBAR_CITIES } from '@/lib/cities';
+import { PLATFORM_CITIES } from '@/lib/cities';
 import { KIND_LABELS, KINDS } from '@/lib/stationMeta';
 import { CheckIcon, SpinnerIcon } from './icons';
 import { LocationField } from './LocationField';
@@ -24,7 +24,7 @@ interface Handover {
 // instead of an orphan login for a station that does not exist.
 export function AdminStationForm({ adminId, onDone }: { adminId: string; onDone: () => void }) {
   const [handover, setHandover] = useState<Handover | null>(null);
-  const [city, setCity] = useState<string>(ANBAR_CITIES[0].name);
+  const [city, setCity] = useState<string>(PLATFORM_CITIES[0].name);
   const [kind, setKind] = useState<StationKind>('government');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -134,7 +134,7 @@ export function AdminStationForm({ adminId, onDone }: { adminId: string; onDone:
           onChange={(e) => setCity(e.target.value)}
           className="field"
         >
-          {ANBAR_CITIES.map((c) => (
+          {PLATFORM_CITIES.map((c) => (
             <option key={c.name} value={c.name}>
               {c.name}
             </option>

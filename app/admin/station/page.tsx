@@ -13,7 +13,7 @@ import { AdminStationManagers } from '@/components/AdminStationManagers';
 import { StationChat } from '@/components/StationChat';
 import { LocationField } from '@/components/LocationField';
 import { WorkingHours } from '@/components/WorkingHours';
-import { ANBAR_CITIES } from '@/lib/cities';
+import { PLATFORM_CITIES } from '@/lib/cities';
 import { KIND_LABELS, KINDS } from '@/lib/stationMeta';
 import { announceStation, rebuildSite } from '@/lib/rebuild';
 import { callFn } from '@/lib/fn';
@@ -521,7 +521,7 @@ function Panel() {
             onChange={(e) => setEdit({ ...edit, city: e.target.value })}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base"
           >
-            {ANBAR_CITIES.map((c) => (
+            {PLATFORM_CITIES.map((c) => (
               <option key={c.name} value={c.name}>
                 {c.name}
               </option>

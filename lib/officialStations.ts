@@ -1,5 +1,5 @@
 import { normalizeName } from './nearbyFuel.ts';
-import { CITY_NAMES } from './cities.ts';
+import { ANBAR_CITY_NAMES } from './cities.ts';
 
 /** المحطاتُ الحكوميّة بأسمائها وعناوينها الرسميّة — كما أملاها صاحبُ المنصّة
  *  (١٥ أيلول ٢٠٢٦) لتصحيح ما يُعرض في جدول التوزيع.
@@ -152,7 +152,9 @@ const words = (t: string): string[] =>
 
 /** كلماتُ المدن كلِّها — تَرِد في سطر الكتاب بجانب الاسم ولا تخصّه. */
 export const CITY_WORDS: ReadonlySet<string> = new Set([
-  ...CITY_NAMES.flatMap((c) => words(c)),
+  // الأنبارُ وحدَها: «ابو» من «أبو غريب» كلمةٌ في أسماء المحطات نفسِها
+  // («نفط ابو عمر» في الرمادي)، ولو صارت كلمةَ مدينةٍ لَنُزعت من الاسم.
+  ...ANBAR_CITY_NAMES.flatMap((c) => words(c)),
   ...words('عانة الأنبار'),
 ]);
 
