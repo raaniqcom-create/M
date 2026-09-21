@@ -694,7 +694,14 @@ export default function HomePage() {
           {/* «ارفع الإعلاناتِ المتبدّلة بدل الإعلان في الأعلى» — صاحبُ المنصّة.
             *  فحلّت الشرائحُ الثلاث مكانَ سطر «توفّر المنتجات…». */}
           <div className="mt-2">
-            <PromoStrip inHeader />
+            {/* شريحةُ المغاسل تُضاف للإدارة وحدَها الآن — بطلبه، ليراها في
+                مكانها قبل أن تصل الزوّار. و`cities` تحسب مداها بالأرقام
+                الحقيقيّة لا بوعدٍ عامّ. */}
+            <PromoStrip
+              inHeader
+              admin={ready && role === 'admin'}
+              cities={choice?.cities?.length ? choice.cities : null}
+            />
           </div>
           {/* Both of these speak to someone browsing the site. Inside the app
               they are dead weight: the download already happened, and the
