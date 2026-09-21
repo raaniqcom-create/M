@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ANBAR_CITIES } from '@/lib/cities';
+import { PLATFORM_CITIES } from '@/lib/cities';
 import { knownFuelNear, metresToKnownFuel, SUSPICIOUS_M } from '@/lib/nearbyFuel';
 import { CheckIcon, MapPinIcon, SpinnerIcon } from './icons';
 
@@ -54,7 +54,9 @@ export function LocationField({
   /** يُسكَت التحذير بعد أن يختار صاحبُ المحطة محطةً معروفة أو يؤكّد موضعه */
   const [picked, setPicked] = useState(false);
 
-  const cityCentre = ANBAR_CITIES.find((c) => c.name === city);
+  // ومدنُ المنصّة كلُّها: مدينةٌ خارج الأنبار كانت تردّ `undefined`، فتفتح
+  // الخريطةُ على مركز المحافظة ويضع المسجِّلُ دبّوسَه على بُعد مئة كيلومتر.
+  const cityCentre = PLATFORM_CITIES.find((c) => c.name === city);
   const near = coords ? knownFuelNear(coords.lat, coords.lng) : [];
   const far = coords ? metresToKnownFuel(coords.lat, coords.lng) > SUSPICIOUS_M : false;
 

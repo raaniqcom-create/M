@@ -642,10 +642,21 @@ function matchLoose(
    *  مخالفةٍ لربطٍ قائم. */
   const lineWords = new Set(key.split(' ').filter(Boolean));
   const lineCity = lineCityHint;
+  // ── ومحطاتُ المنصّة الأنباريّةُ وحدَها ─────────────────────────────────
+  //
+  // الجدولُ أنباريٌّ، ومرشَّحو المسح يُرشَّحون بـ`isAnbarCity` منذ البداية —
+  // أمّا محطاتُ المنصّة فلم تكن تُرشَّح، لأنّها كانت كلُّها في الأنبار. ثمّ
+  // فُتحت أبو غريب للتسجيل، فصار سطرُ جدولٍ أنباريٍّ يستطيع أن يُربط بمحطةٍ
+  // في بغداد — ويُنشر خبرُ وقودٍ باسمها ورابطِ صفحتها.
+  //
+  // ومدينةٌ فارغةٌ تمرّ كما كانت: لا نعرف أنّها خارج الأنبار فلا نحكم.
+  const inAnbar = (s: PlatformStation) => !s.city || isAnbarCity(s.city);
+
   const byName = () => {
-    const exact = platform.find((s) => normalizeName(s.name) === key);
+    const exact = platform.find((s) => inAnbar(s) && normalizeName(s.name) === key);
     if (exact) return exact;
     const held = platform.filter((s) => {
+      if (!inAnbar(s)) return false;
       const nw = normalizeName(s.name).split(' ').filter(Boolean);
       if (!nw.length) return false;
       if (nw.length === 1 && nw[0].length < 5) return false;

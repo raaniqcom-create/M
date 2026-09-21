@@ -3,13 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, timeoutSignal } from '@/lib/supabase';
 import { isAborted, readFailure } from '@/lib/fn';
-import { ANBAR_CITIES } from '@/lib/cities';
+import { PLATFORM_CITIES } from '@/lib/cities';
 import { PRODUCT_LABELS, PRODUCT_ORDER } from '@/lib/products';
 import { ANNOUNCE_TEMPLATES, tooLong, type TemplateInput } from '@/lib/announceTemplates';
 import { SpinnerIcon } from './icons';
 import type { FuelProduct } from '@/types/database';
 
-const CITY_NAMES = ANBAR_CITIES.map((c) => c.name);
+// **وقائمةُ المنصّة لا قائمةُ الأنبار.** كانت تُشتقّ هنا من `ANBAR_CITIES`
+// فتُظلّل المستورَدةَ باسمها نفسِه — فمحطةٌ في أبو غريب تُسجَّل ولا يصلها
+// إعلانٌ أبداً، ولا تظهر في جمهور أيّ خبر.
+const CITY_NAMES = PLATFORM_CITIES.map((c) => c.name);
 
 /** Announcing fuel at a station that has not joined the platform yet.
  *
