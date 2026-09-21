@@ -105,6 +105,24 @@ const DETAIL = `
    limit 40
 `;
 
+// ── مَن يستعمل المنصّة: ويبٌ أم تطبيق؟ ───────────────────────────────────
+//
+// سؤالٌ معلَّق: «هل بالإمكان أن يدخل زائرُ muhta.online على صفحةٍ تعريفيّةٍ
+// بدل التطبيق الفعليّ؟» وجوابُه يتوقّف على رقمٍ واحد: كم منهم يستعمل الويبَ
+// **بدل** التطبيق. فإن كان أكثرَهم، فالتغييرُ يقطع الخدمةَ عن أكثر الناس.
+//
+// و`channel` في `alerts` يقول من أين اشترك، و`platform` في `device_tokens`
+// يقول على أيّ جهازٍ يستقبل. ومجمَّعٌ كلُّه — لا عنوانَ ولا رقم.
+const USERS = `
+  select 'اشتراكات/' || coalesce(channel, '—') as kind, count(distinct address)::int as n
+    from alerts group by channel
+  union all
+  select 'أجهزة/' || coalesce(platform, '—'), count(*)::int from device_tokens group by platform
+  union all
+  select 'زيارات', (select visits from site_stats where id = 1)
+   order by 1
+`;
+
 const BOT = `
   select u.telegram_id,
          coalesce(u.name, '—')                                            as name,
@@ -134,8 +152,9 @@ let rows;
 let washes;
 let bot;
 let detail;
+let users;
 try {
-  [rows, washes, bot, detail] = await Promise.all([ask(QUERY), ask(WASHES), ask(BOT), ask(DETAIL)]);
+  [rows, washes, bot, detail, users] = await Promise.all([ask(QUERY), ask(WASHES), ask(BOT), ask(DETAIL), ask(USERS)]);
 } catch (e) {
   const why = `تعذّر الاستعلام — ${e instanceof Error ? e.message : String(e)}\n`;
   console.error(why);
@@ -172,6 +191,8 @@ const body =
         ` | مدفوعٌ فعلاً ${d.paid_iqd} | حتى ${d.paid_until}\n        مطالبات: ${d.claims ?? 'لا شيء'}`
     )
     .join('\n') +
+  '\n\n— مَن يستعمل المنصّة —\n' +
+  users.map((u) => `${String(u.n).padStart(8)} · ${u.kind}`).join('\n') +
   '\n';
 console.log(body);
 
