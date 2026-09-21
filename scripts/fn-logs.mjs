@@ -32,12 +32,20 @@ const SQL = `
   cross join unnest(m.response) as r
   cross join unnest(m.request) as q
   order by f.timestamp desc
-  limit 40
+  limit 200
 `;
 
+// **والنافذةُ تُذكر صراحةً.** أوّلُ قراءةٍ ردّت صفّين اثنين للمشروع كلِّه —
+// وهو مشروعٌ فيه كرونٌ كلَّ دقيقة. فالافتراضيُّ نافذةٌ ضيّقةٌ جدّاً (دقيقةٌ
+// تقريباً)، و«لا طلبَ لـwash-bot» فيها لا تعني شيئاً: ضغطةُ «ابدأ» كانت قبل
+// دقائق. فتُطلب ثلاثُ ساعاتٍ صراحةً — وإلّا كان الدليلُ فارغاً يُقرأ حكماً.
+const since = new Date(Date.now() - 3 * 3600_000).toISOString();
+const until = new Date(Date.now() + 60_000).toISOString();
 const url =
   `https://api.supabase.com/v1/projects/${REF}/analytics/endpoints/logs.all` +
-  `?sql=${encodeURIComponent(SQL)}`;
+  `?sql=${encodeURIComponent(SQL)}` +
+  `&iso_timestamp_start=${encodeURIComponent(since)}` +
+  `&iso_timestamp_end=${encodeURIComponent(until)}`;
 
 const res = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` } });
 const text = await res.text();
@@ -58,15 +66,16 @@ if (!res.ok) {
       typeof t === 'number'
         ? new Date(t / 1000).toISOString().slice(5, 16).replace('T', ' ')
         : String(t ?? '').slice(5, 16).replace('T', ' ');
+    const byFn = new Map();
+    for (const r of rows) {
+      const u = String(r.url ?? '');
+      const m = u.match(/functions\/v1\/([a-z-]+)/);
+      const k = `${m ? m[1] : u.slice(0, 40)} ${r.status_code}`;
+      byFn.set(k, (byFn.get(k) ?? 0) + 1);
+    }
     body =
-      `سجلُّ الدوالّ — آخرُ ${rows.length} طلب (UTC)\n` +
-      rows
-        .map((r) => {
-          const u = String(r.url ?? '');
-          const path = u.slice(u.indexOf('/functions/') + 1) || u;
-          return `${stamp(r.timestamp)} | ${r.status_code} | ${r.method} | ${path}`;
-        })
-        .join('\n') +
+      `سجلُّ الدوالّ — ${rows.length} طلباً في آخر ٣ ساعات (UTC)\nمن ${since.slice(5, 16)}\n` +
+      [...byFn.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v.toString().padStart(4)} × ${k}`).join('\n') +
       '\n\n— وwash-bot وحدَها —\n' +
       (rows.filter((r) => String(r.url ?? '').includes('wash-bot')).length
         ? rows
