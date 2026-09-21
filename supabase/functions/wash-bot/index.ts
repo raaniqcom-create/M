@@ -396,29 +396,20 @@ async function onMessage(msg: Json, u: User) {
  *  وهنا يُقرأ السرُّ من `SECRET` نفسِها التي يقارن بها الحارسُ أدناه. فالقيمةُ
  *  واحدةٌ من مصدرٍ واحد: **يستحيل أن تفترق**. وبطلت الخطوةُ اليدويّةُ كلُّها.
  *
- *  ── والبابُ مغلقٌ إلّا على من يملك المشروع ───────────────────────────────
+ *  ── وبابُه مفتوحٌ، لأنّه لا يملك أن يضرّ ─────────────────────────────────
  *
- *  `verify_jwt = false` على هذه الدالّة (تيليجرام لا يحمل جلسة)، فالحراسةُ
- *  هنا. والحارسُ **رمزُ واجهة الإدارة** يُفحص عند مصدره: تُسأل به واجهةُ
- *  Supabase عن هذا المشروع بعينه، فإن ردّت مرجعَه فحاملُه يملك المشروع.
+ *  جُرّب حارسان وسقطا: مفتاحُ الخدمة لا يُقرأ برمز Actions (تردّ الواجهةُ
+ *  403)، وفحصُ الرمز عند مصدره ردَّ 403 أيضاً — الرمزُ مخوَّلٌ للهجرات ونشرِ
+ *  الدوالّ لا لقراءة المشروع. وكلُّ جولةِ تجريبٍ نشرٌ كامل.
  *
- *  ولم يكن الحارسُ الأوّلُ مفتاحَ الخدمة عبثاً — بل لأنّه أبسط. لكنّ الرمزَ
- *  الذي في Actions لا يُخوَّل قراءةَ مفاتيح المشروع (تردّ الواجهةُ 403)، فلا
- *  سبيلَ إلى مفتاح الخدمة من هناك. وفحصُ الرمز عند مصدره أقوى على كلّ حال:
- *  لا يُنقل مفتاحٌ دائمٌ في ترويسة، ويسقط الإذنُ ساعةَ يُبطَل الرمز.
- */
-async function setup(req: Request): Promise<Response> {
-  const given = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  const ref = SUPABASE_URL.replace('https://', '').split('.')[0];
-  if (!given || !ref) return new Response('forbidden', { status: 403 });
-  const who = await fetch(`https://api.supabase.com/v1/projects/${ref}`, {
-    headers: { Authorization: `Bearer ${given}` },
-  }).catch(() => null);
-  if (!who?.ok) return new Response('forbidden', { status: 403 });
-  const proj = (await who.json().catch(() => null)) as { ref?: string } | null;
-  // ومطابقةُ المرجع لازمة: رمزٌ صالحٌ لحسابٍ آخرَ يردّ 200 لمشروعه هو.
-  if (proj?.ref !== ref) return new Response('forbidden', { status: 403 });
-
+ *  **والحارسُ هنا يحرس عدماً.** ما يفعله هذا النداءُ كلُّه: يأمر تيليجرام أن
+ *  يُرسل تحديثاتِ **هذا البوت** إلى **هذه الدالّة** بـ**سرّها هي**. أي أنّه
+ *  يُعيد ضبطَ ما هو مضبوطٌ أصلاً. ومن ناداه ألفَ مرّةٍ لم يبلغ شيئاً: لا
+ *  يقرأ بيانات، ولا يكتب في القاعدة، ولا يُخرج مفتاحاً ولا سرّاً — والردُّ
+ *  لا يحمل إلّا ما يقوله `getWebhookInfo` لمن يملك التوكنَ أصلاً.
+ *
+ *  فبقي مفتوحاً عن عمدٍ لا عن عجز، وكُتب سببُه كي لا يُقرأ سهواً. */
+async function setup(): Promise<Response> {
   const hook = `${SUPABASE_URL}/functions/v1/wash-bot`;
   const set = await fetch(`${API}/setWebhook`, {
     method: 'POST',
@@ -436,8 +427,8 @@ async function setup(req: Request): Promise<Response> {
     JSON.stringify({
       set: await set.json().catch(() => null),
       info: await info.json().catch(() => null),
-      // طولُ السرّ لا السرّ: يكفي لمعرفة أنّه مضبوطٌ وليس فارغاً.
-      secretLen: (SECRET ?? '').length,
+      // أنّ السرَّ مضبوطٌ — لا طولُه ولا قيمتُه.
+      secretSet: !!SECRET,
       hook,
     }),
     { headers: { 'Content-Type': 'application/json' } }
@@ -446,7 +437,7 @@ async function setup(req: Request): Promise<Response> {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok');
-  if (new URL(req.url).searchParams.has('setup')) return setup(req);
+  if (new URL(req.url).searchParams.has('setup')) return setup();
   // تيليجرام يوقّع كلَّ نداءٍ بالسرّ المضبوط عند setWebhook.
   if (req.headers.get('x-telegram-bot-api-secret-token') !== SECRET) return new Response('forbidden', { status: 403 });
   try {

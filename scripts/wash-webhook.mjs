@@ -43,7 +43,7 @@ try {
     `الربط: ${j.set?.ok ? 'نجح ✓' : 'فشل ✗'}  ${j.set?.description ?? j.set?.description ?? ''}\n` +
     `${j.set?.ok ? '' : JSON.stringify(j.set)}\n` +
     `العنوان: ${i.url ?? '—'}\n` +
-    `طولُ السرّ: ${j.secretLen}\n` +
+    `السرُّ مضبوط: ${j.secretSet ? "نعم" : "لا ✗"}\n` +
     `محتجزة: ${i.pending_update_count ?? '—'}\n` +
     `آخرُ خطأ: ${i.last_error_message ?? 'لا شيء ✓'}\n`;
 } catch {
