@@ -382,8 +382,60 @@ async function onMessage(msg: Json, u: User) {
   return send(chat, WELCOME, { reply_markup: mainMenu(u) });
 }
 
+/** ── ربطُ البوت بنفسه ─────────────────────────────────────────────────────
+ *
+ *  `?setup` تجعل الدالّةَ تُنادي `setWebhook` **بمفتاحها وسرّها هي**.
+ *
+ *  ── ولماذا صار هذا لازماً ───────────────────────────────────────────────
+ *
+ *  الربطُ باليد يكتب السرَّ **مرّتين**: مرّةً في أسرار Supabase ومرّةً في
+ *  رابط `setWebhook`. وما كُتب مرّتين يفترق — وقد افترق: أُرسل `AAA` وكُتب
+ *  في السرّ توكنُ البوت، فردّت الدالّةُ 403 على كلّ رسالة، وبقي البوتُ
+ *  صامتاً بلا خطأٍ يُرى. وضاعت ليلةٌ في تخمين السبب.
+ *
+ *  وهنا يُقرأ السرُّ من `SECRET` نفسِها التي يقارن بها الحارسُ أدناه. فالقيمةُ
+ *  واحدةٌ من مصدرٍ واحد: **يستحيل أن تفترق**. وبطلت الخطوةُ اليدويّةُ كلُّها.
+ *
+ *  ── والبابُ مغلقٌ إلّا على مفتاح الخدمة ──────────────────────────────────
+ *
+ *  `verify_jwt = false` على هذه الدالّة (تيليجرام لا يحمل جلسة)، فالحراسةُ
+ *  هنا. ومفتاحُ الخدمة لا يخرج إلى متصفّح أبداً — يُقرأ في Actions من واجهة
+ *  الإدارة. وبلا هذا الحارس يصير النداءُ مفتوحاً لكلّ أحد: لا يُفسد شيئاً
+ *  (يُعيد ضبطَ ما هو مضبوط) لكنّه يكشف صحّةَ المفتاح لمن جرّبه.
+ */
+async function setup(req: Request): Promise<Response> {
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const given = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!key || given !== key) return new Response('forbidden', { status: 403 });
+
+  const hook = `${SUPABASE_URL}/functions/v1/wash-bot`;
+  const set = await fetch(`${API}/setWebhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: hook,
+      secret_token: SECRET,
+      // والمحتجزةُ لا تُسقط: أربعُ ضغطاتٍ تنتظر منذ أن رُدّت بـ403.
+      drop_pending_updates: false,
+      allowed_updates: ['message', 'callback_query'],
+    }),
+  });
+  const info = await fetch(`${API}/getWebhookInfo`);
+  return new Response(
+    JSON.stringify({
+      set: await set.json().catch(() => null),
+      info: await info.json().catch(() => null),
+      // طولُ السرّ لا السرّ: يكفي لمعرفة أنّه مضبوطٌ وليس فارغاً.
+      secretLen: (SECRET ?? '').length,
+      hook,
+    }),
+    { headers: { 'Content-Type': 'application/json' } }
+  );
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok');
+  if (new URL(req.url).searchParams.has('setup')) return setup(req);
   // تيليجرام يوقّع كلَّ نداءٍ بالسرّ المضبوط عند setWebhook.
   if (req.headers.get('x-telegram-bot-api-secret-token') !== SECRET) return new Response('forbidden', { status: 403 });
   try {
