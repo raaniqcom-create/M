@@ -86,8 +86,10 @@ const DETAIL = `
          coalesce(w.paid_until::text, '—')                            as paid_until,
          case when w.image_url is null then 'لا' else 'نعم' end       as image,
          (select count(*) from wash_services s where s.wash_id = w.id) as services,
-         -- **والمدفوعُ ما حالتُه `paid` وحدَه.** صفُّ `wash_payments` قد يكون
-         -- **مطالبةً** رفعها المالكُ بنفسه (`claimed`) تنتظر تدقيقَ الإدارة —
+         -- **والمدفوعُ ما حالتُه paid وحدَه.** صفُّ wash_payments قد يكون
+         -- **مطالبةً** رفعها المالكُ بنفسه (claimed) تنتظر تدقيقَ الإدارة —
+         -- (وبلا علامةٍ مائلةٍ عكسيّة: النصُّ داخل قالبٍ نصّيّ، والعلامةُ
+         --  تفتح استبدالاً فيسقط الملفُّ كلُّه — وقع مرّتين في هذا الملفّ.)
          -- لا مالاً وصل. وجمعُ الصفوف بلا تمييزٍ يجعل المطالبةَ دفعةً، وهو ما
          -- وقع: قيل «دفع ٢٠ ألفاً» عن إيصالٍ لم يُدقَّق بعد.
          (select coalesce(sum(p.amount_iqd), 0) from wash_payments p
