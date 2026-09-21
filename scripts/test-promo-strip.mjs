@@ -15,7 +15,7 @@ const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
 
 ok('الإعلانُ للإدارة وحدَها — والافتراضُ إطفاء', () => {
   assert.match(src, /admin = false/, 'الافتراضُ ليس إطفاءً — فيراه كلُّ زائر');
-  assert.match(src, /const isWash = admin && at === SLIDES\.length/);
+  assert.match(src, /const isWash = admin && at === 0/);
   assert.match(
     page,
     /admin=\{ready && role === 'admin'\}/,
@@ -34,8 +34,7 @@ ok('ولا يُرسم قبل أن يُحسم الدور', () => {
 // بعد الرسم لا يمنع سقوطَ الرسم نفسِه.
 ok('المؤشّرُ مقصوصٌ في الرسم لا في أثرٍ بعده', () => {
   assert.match(src, /const at = index % count/);
-  assert.match(src, /const slide = SLIDES\[at\]/);
-  assert.equal(/const slide = SLIDES\[index\]/.test(src), false);
+  assert.equal(/SLIDES\[index\]/.test(src), false, 'يقرأ الشرائحَ بالمؤشّر غير المقصوص');
   assert.equal(
     /if \(index >= count\) setIndex\(0\)/.test(src),
     false,
@@ -43,21 +42,60 @@ ok('المؤشّرُ مقصوصٌ في الرسم لا في أثرٍ بعده', 
   );
 });
 
-ok('الرقمُ من watchers_by_city — لا وعدٌ مكتوب', () => {
-  assert.match(src, /watchers_by_city/, 'لا مصدرَ للرقم');
-  // وهي تعدّ مشتركي المدينة ومن اختار كلَّ المدن معهم — الرقمُ نفسُه الذي
-  // يراه صاحبُ المغسلة في دليل المغاسل.
-  const dir = readFileSync(new URL('../components/WashDirectory.tsx', import.meta.url), 'utf8');
-  assert.match(dir, /watchers_by_city/, 'الدليلُ يحسب المدى من مصدرٍ آخر — فالرقمان يفترقان');
+ok('الإعلانُ أوّلُ ما يُرى', () => {
+  assert.match(src, /const slideAt = admin \? at - 1 : at/, 'الشرائحُ القديمةُ لا تُزاح');
+  assert.match(src, /const slide = SLIDES\[slideAt\]/);
+  assert.equal(/SLIDES\[at\]/.test(src), false, 'يقرأ SLIDES بالمؤشّر الخام — فتنزاح الشرائح');
 });
 
-ok('وأكبرُ مدينةٍ لا مجموعُها — فلا رقمَ منفوخ', () => {
-  assert.match(src, /sort\(\(a, b\) => b\.watchers - a\.watchers\)\[0\]/);
-  assert.equal(/reduce\(\(\w+, \w+\) => \w+ \+ \w+\.watchers/.test(src), false, 'يجمع المدن');
+ok('الرقمُ رأسٌ واحدٌ لكلّ مدنه — لا مجموعَ أعمدة', () => {
+  assert.match(src, /watchers_in_cities/, 'لا مصدرَ للرقم');
+  // **وجمعُ المدن يكذب.** من اشترك بمدينتين يُعدّ مرّتين، ومن اختار «كلَّ
+  // المدن» يُعدّ في كلّ عمود. فالعدُّ في القاعدة على الشرط كلِّه دفعةً واحدة.
+  // والفحصُ على النداء لا على ذِكرِ الاسم: التعليقُ يذكر أختَها عمداً.
+  assert.equal(/rpc\('watchers_by_city'/.test(src), false, 'ما زال ينادي أعمدةَ المدن');
+  assert.match(src, /rpc\('watchers_in_cities'/);
+  assert.equal(/reduce\(/.test(src), false, 'يجمع شيئاً');
+  const mig = readFileSync(
+    new URL('../supabase/migrations/20261008_watchers_in_cities.sql', import.meta.url),
+    'utf8'
+  );
+  assert.match(mig, /count\(distinct a\.address\)/, 'الدالّةُ تعدّ صفوفاً لا رؤوساً');
+  assert.match(mig, /a\.city is null or a\.city = any\(p_cities\)/, 'شرطُ المدن ناقص');
+  assert.equal(/to anon/.test(mig), false, 'مدى المنصّة مفتوحٌ لمن لم يدخل');
+});
+
+// وهو الوعدُ نفسُه الذي يقوله دليلُ المغاسل بالشرط نفسِه — رقمانِ مختلفان
+// لوعدٍ واحدٍ كذبةٌ لا تُكتشف إلّا بعد التسجيل.
+ok('ويطابق ما يَعِد به دليلُ المغاسل', () => {
+  const dir = readFileSync(new URL('../components/WashDirectory.tsx', import.meta.url), 'utf8');
+  assert.match(dir, /watchers_by_city/);
+  const mig = readFileSync(
+    new URL('../supabase/migrations/20260819f_watchers_by_city.sql', import.meta.url),
+    'utf8'
+  );
+  assert.match(mig, /a\.city is null or a\.city = c\.city/, 'الشرطانِ افترقا');
+});
+
+// «يظهر العدد بشكل بارز ومميز» — لوحٌ أبيضُ صلبٌ (النقيضُ الوحيدُ في
+// البطاقة) ورقمٌ يعدّ إلى قيمته: العينُ تلتقط ما يتحرّك قبل ما يَثبت.
+ok('والرقمُ بارزٌ — لوحٌ قائمٌ بذاته ورقمٌ يعدّ', () => {
+  assert.match(src, /className=\{`wash-count/, 'لا لوحَ للعدد');
+  assert.match(src, /font-black tabular-nums/, 'الرقمُ ليس أكبرَ ولا مستقرَّ العرض');
+  assert.match(src, /useCountUp/, 'لا عدَّ تصاعديّ');
+  assert.match(css, /@keyframes wash-count-in/);
+  assert.match(css, /\.wash-count \{ animation: none; \}/, 'العدّادُ لا يحترم إطفاءَ الحركة');
+  // ولا يُرسم لوحٌ فارغٌ ثمّ يمتلئ: قفزةٌ في رأس الصفحة.
+  assert.match(src, /\{reach !== null && \(/, 'اللوحُ يُرسم قبل وصول الرقم');
+});
+
+ok('والعدُّ يبدأ بالقيمة لمن أطفأ الحركة', () => {
+  assert.match(src, /prefers-reduced-motion: reduce.*\n?.*\.matches/, 'العدّادُ لا يسأل عن الإطفاء');
+  assert.match(src, /if \(still\) return setV\(target\)/);
 });
 
 ok('وسقوطُ الرقم لا يُسقط الدعوة', () => {
-  assert.match(src, /: 'سجّلها واعرضها لمشتركي مدينتك'/, 'لا نصَّ بديلاً');
+  assert.match(src, /'سجّلها واعرضها لمشتركي مدينتك'/, 'لا نصَّ بديلاً');
 });
 
 ok('يقود إلى تسجيل المغسلة بخطٍّ مائلٍ في آخره', () => {
@@ -67,12 +105,12 @@ ok('يقود إلى تسجيل المغسلة بخطٍّ مائلٍ في آخر�
 });
 
 ok('الحركةُ ثلاثٌ، وكلُّها تحترم من أطفأها', () => {
-  for (const k of ['wash-shine', 'wash-rise', 'wash-pulse']) {
+  for (const k of ['wash-shine', 'wash-rise', 'wash-count-in']) {
     assert.match(css, new RegExp(`@keyframes ${k}`), `${k} غائبة`);
   }
   const reduced = css.slice(css.indexOf('.wash-promo'));
   const block = reduced.slice(reduced.indexOf('prefers-reduced-motion'));
-  for (const k of ['.wash-promo::after', '.wash-bubble', '.wash-new']) {
+  for (const k of ['.wash-promo::after', '.wash-bubble', '.wash-count']) {
     assert.ok(block.includes(k), `${k} تتحرّك رغم إطفاء الحركة في النظام`);
   }
 });
@@ -82,7 +120,7 @@ ok('ولا حركةَ تزحزح نصّاً', () => {
   // يُعيد التخطيط كلَّ ثانيةٍ يُقرأ عطلاً لا إعلاناً. والفحصُ على أجسام
   // `@keyframes` وحدَها — لا على القواعد الساكنة حولها، فـ`bottom` ثابتةٌ
   // تُموضع ولا تُحرّك.
-  const bodies = [...css.matchAll(/@keyframes\s+wash-[a-z]+\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]);
+  const bodies = [...css.matchAll(/@keyframes\s+wash-[a-z-]+\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]);
   assert.equal(bodies.length, 3, 'عددُ إطارات wash-* ليس ثلاثة');
   for (const body of bodies) {
     assert.equal(

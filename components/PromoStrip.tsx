@@ -47,34 +47,35 @@ const WASH_DWELL = 8000;
  *  «الان لحساب الادارة فقط» — صاحبُ المنصّة. فهو يراه حيّاً في مكانه قبل أن
  *  يصل أربعةَ عشرَ ألفَ زائر. وفتحُه للجميع سطرٌ واحدٌ حين يقول.
  *
- *  ── والرقمُ حقيقيٌّ لا وعد ───────────────────────────────────────────────
+ *  ── والرقمُ رأسٌ واحدٌ لكلّ مدنه ──────────────────────────────────────────
  *
- *  «لعدد الاشخاص المشتركون بمدينته و المدن المهتم بها» — فالرقمُ يُجلب من
- *  `watchers_by_city`، وهي تعدّ مشتركي المدينة **ومن اختار كلَّ المدن معهم**
- *  (لأنّه ينتظر خبرَ الأنبار كلِّها). وهو الرقمُ نفسُه الذي يراه صاحبُ المغسلة
- *  في دليل المغاسل — رقمانِ مختلفان لوعدٍ واحدٍ كذبةٌ لا تُكتشف إلّا بعد
- *  التسجيل.
+ *  «عدد المشتركين في المدن التي هو فيها» — فكلُّ مدنِ القارئ في نداءٍ واحد،
+ *  و`watchers_in_cities` تعدّ `distinct address` على الشرط كلِّه دفعةً واحدة.
+ *
+ *  **وجمعُ المدن كان سيكذب.** من اشترك بالرمادي والفلوجة يُعدّ مرّتين، ومن
+ *  اختار «كلَّ المدن» يُعدّ في كلّ عمود — فمدينتان فيهما ٦١٩ و٤٠٢ لا تعنيان
+ *  ١٠٢١ رأساً. وكانت هذه الشريحةُ تتفادى ذلك بأخذ **أقوى مدينةٍ وحدَها**،
+ *  وهو صادقٌ لكنّه ينقص ما طُلب: الرقمُ لمدنه كلِّها.
+ *
+ *  وهو العددُ نفسُه الذي يَعِد به دليلُ المغاسل (`watchers_by_city` بالشرط
+ *  نفسِه) — رقمانِ مختلفان لوعدٍ واحدٍ كذبةٌ لا تُكتشف إلّا بعد التسجيل.
  *
  *  وإن لم يصل الرقمُ — لا مدينةَ مختارة، أو ردّت القاعدةُ خطأً — فالشريحةُ
  *  تُعرض بنصٍّ عامّ ولا تُخفى: الدعوةُ هي المقصودُ، والرقمُ زيادةٌ فيها. */
 function useWashReach(cities: string[] | null, on: boolean) {
-  const [best, setBest] = useState<{ city: string; watchers: number } | null>(null);
+  const [reach, setReach] = useState<number | null>(null);
 
   useEffect(() => {
     if (!on || !cities?.length) return;
     let alive = true;
-    // `.catch` لا يصحّ هنا: `PostgrestBuilder` يردّ `PromiseLike` لا `Promise`،
-    // فالخطأُ يُقرأ من `error` في الرد. و`Promise.resolve` تلفّه لالتقاط ما
-    // يسقط دون رد — انقطاعُ شبكةٍ أثناء النداء.
-    void Promise.resolve(supabase.rpc('watchers_by_city', { p_cities: cities }))
+    // `.catch` لا يصحّ على `PostgrestBuilder` وحدَه: يردّ `PromiseLike` لا
+    // `Promise`، والخطأُ يُقرأ من `error` في الرد. و`Promise.resolve` تلفّه
+    // لالتقاط ما يسقط دون رد — انقطاعُ شبكةٍ أثناء النداء.
+    void Promise.resolve(supabase.rpc('watchers_in_cities', { p_cities: cities }))
       .then(({ data, error }) => {
-        if (!alive || error || !Array.isArray(data)) return;
-        // أقوى مدينةٍ عنده لا مجموعَها: الشخصُ الواحد قد يشترك بمدينتين،
-        // فالجمعُ يضاعفه — ورقمٌ منفوخٌ في إعلانٍ يُكتشف يوم يُسجّل.
-        const top = (data as { city: string; watchers: number }[])
-          .filter((r) => r && r.watchers > 0)
-          .sort((a, b) => b.watchers - a.watchers)[0];
-        if (top) setBest({ city: top.city, watchers: top.watchers });
+        if (!alive || error) return;
+        const v = Number(data);
+        if (Number.isFinite(v) && v > 0) setReach(v);
       })
       .catch(() => {
         /* الدعوةُ تبقى بنصٍّ عامّ */
@@ -84,7 +85,47 @@ function useWashReach(cities: string[] | null, on: boolean) {
     };
   }, [on, cities?.join('|')]);
 
-  return best;
+  return reach;
+}
+
+/** الرقمُ يعدّ إلى قيمته بدل أن يظهر بها — «يظهر العدد بشكل بارز ومميز».
+ *
+ *  والعينُ تلتقط ما يتحرّك قبل ما يَثبت، فهذا هو ما يجعله بارزاً أكثرَ من
+ *  حجمه. والمدّةُ ثابتةٌ لا تتبع الرقم: ٦١٩ و٤٬٢٠٠ ينتهيان معاً، وإلّا صار
+ *  الرقمُ الكبيرُ عدّاً طويلاً مملّاً.
+ *
+ *  ومن أطفأ الحركةَ في نظامه يرى القيمةَ كاملةً من أوّل لحظة — لا عدَّ ولا
+ *  انتظار. */
+function useCountUp(target: number | null, ms = 1100): number | null {
+  const [v, setV] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (target === null) return setV(null);
+    const still =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still) return setV(target);
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      // تباطؤٌ في الآخر: العدُّ الخطّيُّ يقف فجأةً، وهذا يستقرّ.
+      setV(Math.round(target * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+
+  return v;
+}
+
+/** «في الرمادي» · «في الرمادي والفلوجة» · «في مدنك الأربع» — وأربعُ مدنٍ
+ *  مسمّاةً تُقصّ في شريطٍ عرضُه أربعمئة. */
+function citiesLabel(cities: string[] | null): string {
+  if (!cities?.length) return 'في مدنك';
+  if (cities.length === 1) return `في ${cities[0]}`;
+  if (cities.length === 2) return `في ${cities[0]} و${cities[1]}`;
+  return `في ${cities.length} مدن`;
 }
 
 export function PromoStrip({
@@ -100,15 +141,20 @@ export function PromoStrip({
 }) {
   const [index, setIndex] = useState(0);
   const reach = useWashReach(cities, admin);
+  const shown = useCountUp(reach);
 
   const count = admin ? SLIDES.length + 1 : SLIDES.length;
 
+  // **والإعلانُ أوّلُ ما يُرى** — «اريد اول اعلان يكون اعلان المغسلة». فهو
+  // الموضعُ صفر، والثلاثُ القديمةُ تليه. ولذلك يُطرح واحدٌ عند قراءة `SLIDES`.
+  //
   // **والقصُّ في الرسم لا في أثرٍ بعده.** `admin` تُحسم بعد جولتين على الشبكة،
-  // فتصير `false` والمؤشّرُ واقفٌ على شريحة الإعلان — و`SLIDES[3]` لا وجودَ
-  // لها. وأثرٌ يُعيد الصفرَ يجري **بعد** الرسم، فالسقوطُ يقع قبله: كشفه
-  // البناءُ برسمٍ مسبقٍ سقط كلَّ الصفحة الرئيسة. فالمؤشّرُ يُقصّ هنا.
+  // فتصير `false` والمؤشّرُ واقفٌ على موضعٍ لا شريحةَ له. وأثرٌ يُعيد الصفرَ
+  // يجري **بعد** الرسم، فالسقوطُ يقع قبله: كشفه البناءُ برسمٍ مسبقٍ أسقط
+  // الصفحةَ الرئيسة كلَّها. فالمؤشّرُ يُقصّ هنا.
   const at = index % count;
-  const isWash = admin && at === SLIDES.length;
+  const isWash = admin && at === 0;
+  const slideAt = admin ? at - 1 : at;
 
   useEffect(() => {
     const id = setTimeout(() => setIndex((i) => (i + 1) % count), isWash ? WASH_DWELL : DWELL);
@@ -129,14 +175,11 @@ export function PromoStrip({
   );
 
   if (isWash) {
-    const body = reach
-      ? `سجّلها واعرضها لـ ${num(reach.watchers)} مشتركاً في ${reach.city}`
-      : 'سجّلها واعرضها لمشتركي مدينتك';
     return (
       <a href="/wash/register/" aria-label="عندك محطة غسل سيارات؟ سجّلها">
         <div
-          className={`wash-promo flex items-center gap-3 text-white shadow-lift ${
-            inHeader ? 'rounded-lg px-3 py-2' : 'rounded-2xl p-4'
+          className={`wash-promo flex items-center gap-2.5 text-white shadow-lift ${
+            inHeader ? 'rounded-lg px-2.5 py-2' : 'rounded-2xl p-4'
           }`}
         >
           {/* الفقاعاتُ أوّلاً في الترتيب كي تبقى خلف الحرف بلا z-index. */}
@@ -154,14 +197,32 @@ export function PromoStrip({
           </span>
 
           <div className="relative min-w-0 flex-1">
-            <p className={`flex items-center gap-1.5 font-bold ${inHeader ? 'text-[12.5px]' : 'text-sm'}`}>
-              <span className="truncate">عندك محطة غسل سيارات؟</span>
-              <span className="wash-new shrink-0 rounded-full bg-white px-1.5 py-[1px] text-[9px] font-extrabold text-amber-700">
-                جديد
-              </span>
+            <p className={`truncate font-bold ${inHeader ? 'text-[12.5px]' : 'text-sm'}`}>
+              عندك محطة غسل سيارات؟
             </p>
-            <p className={`truncate text-white/90 ${inHeader ? 'text-[11px]' : 'text-xs'}`}>{body}</p>
+            <p className={`truncate text-white/90 ${inHeader ? 'text-[10.5px]' : 'text-xs'}`}>
+              {reach ? `سجّلها ليراها ${citiesLabel(cities)}` : 'سجّلها واعرضها لمشتركي مدينتك'}
+            </p>
           </div>
+
+          {/* **الرقمُ لوحٌ قائمٌ بذاته، لا كلمةٌ في جملة.** «يظهر العدد بشكل
+              بارز ومميز» — فأبيضُ صلبٌ على الكهرمانيّ، وهو النقيضُ الوحيدُ
+              في البطاقة كلِّها، ورقمُه أكبرُ من كلّ حرفٍ فيها. ولا يُرسم قبل
+              أن يصل: لوحٌ فارغٌ ثمّ يمتلئ قفزةٌ في رأس الصفحة. */}
+          {reach !== null && (
+            <span
+              className={`wash-count relative flex shrink-0 flex-col items-center justify-center rounded-lg bg-white leading-none text-amber-700 ${
+                inHeader ? 'px-2 py-[3px]' : 'px-3 py-1.5'
+              }`}
+            >
+              <b className={`font-black tabular-nums ${inHeader ? 'text-[15px]' : 'text-xl'}`}>
+                {num(shown ?? reach)}
+              </b>
+              <small className={`font-bold text-amber-600/80 ${inHeader ? 'text-[8px]' : 'text-[10px]'}`}>
+                مشترك
+              </small>
+            </span>
+          )}
 
           {dots}
         </div>
@@ -169,7 +230,7 @@ export function PromoStrip({
     );
   }
 
-  const slide = SLIDES[at];
+  const slide = SLIDES[slideAt];
   const Icon = slide.icon;
 
   const content = (
@@ -185,7 +246,7 @@ export function PromoStrip({
       >
         <Icon className={inHeader ? 'h-4 w-4' : 'h-5 w-5'} />
       </span>
-      <div key={at} className="animate-fade-slide min-w-0">
+      <div key={slideAt} className="animate-fade-slide min-w-0">
         <p className={`truncate font-bold ${inHeader ? 'text-[12.5px]' : 'text-sm'}`}>{slide.title}</p>
         <p className={`truncate text-white/80 ${inHeader ? 'text-[11px]' : 'text-xs'}`}>{slide.body}</p>
       </div>
