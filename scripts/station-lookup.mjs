@@ -64,6 +64,19 @@ const WASHES = `
    limit 40
 `;
 
+// ── وهل يعمل بوتُ الغسل؟ ──────────────────────────────────────────────────
+//
+// لا سبيلَ إلى `api.telegram.org` من هذه البيئة (محجوبٌ بسياسة الشبكة)، فلا
+// يُسأل تيليجرام: «أضُبط الـwebhook؟». لكنّ أوّلَ من يلمس البوتَ يُكتب صفُّه
+// في `wash_bot_users` — فوجودُ صفٍّ **برهانٌ** أنّ الرسالةَ عبرت الطريقَ كلَّه:
+// تيليجرام ← الدالّة ← السرُّ طابق ← القاعدة. وصفرٌ يعني أنّ الطريق مقطوعٌ
+// في مكانٍ ما، أو أنّ أحداً لم يجرّب بعد.
+const BOT = `
+  select count(*)::int as users,
+         max(to_char(last_seen at time zone 'Asia/Baghdad', 'MM-DD HH24:MI')) as last
+    from wash_bot_users
+`;
+
 async function ask(query) {
   const res = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
     method: 'POST',
@@ -77,8 +90,9 @@ async function ask(query) {
 
 let rows;
 let washes;
+let bot;
 try {
-  [rows, washes] = await Promise.all([ask(QUERY), ask(WASHES)]);
+  [rows, washes, bot] = await Promise.all([ask(QUERY), ask(WASHES), ask(BOT)]);
 } catch (e) {
   const why = `تعذّر الاستعلام — ${e instanceof Error ? e.message : String(e)}\n`;
   console.error(why);
@@ -97,7 +111,9 @@ const body =
   rows.map((s) => `${s.name} | ${s.city} | ${s.available}`).join('\n') +
   `\n\n— المغاسل: ${washes.length} (منها ${pending} تنتظر الاعتماد) —\n` +
   washes.map((w) => `${w.at} | ${w.status} | ${w.name} | ${w.city} | …${w.tail}`).join('\n') +
-  '\n';
+  `\n\n— بوت الغسل: ${bot[0]?.users ?? 0} مستخدماً` +
+  (bot[0]?.last ? ` · آخرُ لمسة ${bot[0].last}` : ' · لم يلمسه أحدٌ بعد') +
+  ' —\n';
 console.log(body);
 
 // ── والنتيجةُ تُكتب ملفّاً، لا تُترك في السجلّ وحدَه ──────────────────────
