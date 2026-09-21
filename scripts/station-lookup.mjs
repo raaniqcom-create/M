@@ -86,8 +86,17 @@ const DETAIL = `
          coalesce(w.paid_until::text, '—')                            as paid_until,
          case when w.image_url is null then 'لا' else 'نعم' end       as image,
          (select count(*) from wash_services s where s.wash_id = w.id) as services,
-         (select count(*) from wash_payments p where p.wash_id = w.id) as payments,
-         (select coalesce(sum(p.amount_iqd), 0) from wash_payments p where p.wash_id = w.id) as paid_iqd,
+         -- **والمدفوعُ ما حالتُه `paid` وحدَه.** صفُّ `wash_payments` قد يكون
+         -- **مطالبةً** رفعها المالكُ بنفسه (`claimed`) تنتظر تدقيقَ الإدارة —
+         -- لا مالاً وصل. وجمعُ الصفوف بلا تمييزٍ يجعل المطالبةَ دفعةً، وهو ما
+         -- وقع: قيل «دفع ٢٠ ألفاً» عن إيصالٍ لم يُدقَّق بعد.
+         (select coalesce(sum(p.amount_iqd), 0) from wash_payments p
+           where p.wash_id = w.id and p.status = 'paid') as paid_iqd,
+         (select string_agg(
+                   p.status || '/' || coalesce(p.method, '—') || '/' ||
+                   p.amount_iqd || (case when p.receipt_path is null then ' بلا إيصال' else ' +إيصال' end),
+                   ' · ' order by p.created_at)
+            from wash_payments p where p.wash_id = w.id) as claims,
          to_char(w.created_at at time zone 'Asia/Baghdad', 'MM-DD HH24:MI') as at
     from car_washes w
    order by w.created_at desc
@@ -95,9 +104,17 @@ const DETAIL = `
 `;
 
 const BOT = `
-  select count(*)::int as users,
-         max(to_char(last_seen at time zone 'Asia/Baghdad', 'MM-DD HH24:MI')) as last
-    from wash_bot_users
+  select u.telegram_id,
+         coalesce(u.name, '—')                                            as name,
+         coalesce(w.name, '—')                                            as wash,
+         case when u.phone is null then '—' else right(u.phone, 4) end    as tail,
+         u.bookings,
+         to_char(u.first_seen at time zone 'Asia/Baghdad', 'MM-DD HH24:MI') as first,
+         to_char(u.last_seen  at time zone 'Asia/Baghdad', 'MM-DD HH24:MI') as last
+    from wash_bot_users u
+    left join car_washes w on w.id = u.wash_id
+   order by u.last_seen desc
+   limit 20
 `;
 
 async function ask(query) {
@@ -142,7 +159,7 @@ const body =
     .map(
       (d) =>
         `${d.at} | ${d.name} | ${d.status} | باقة ${d.plan} | خدمات ${d.services} | صورة ${d.image}` +
-        ` | دفعات ${d.payments} (${d.paid_iqd}) | مدفوع حتى ${d.paid_until}`
+        ` | مدفوعٌ فعلاً ${d.paid_iqd} | حتى ${d.paid_until}\n        مطالبات: ${d.claims ?? 'لا شيء'}`
     )
     .join('\n') +
   '\n';
