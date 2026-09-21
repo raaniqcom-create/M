@@ -1,7 +1,7 @@
 import { PRODUCT_LABELS } from './products.ts';
 import { metresBetween, normalizeName, searchKnownFuel } from './nearbyFuel.ts';
 import { ANBAR_CITY_NAMES } from './cities.ts';
-import { CITY_WORDS, officialFor } from './officialStations.ts';
+import { CITY_WORDS, GENERIC_WORDS, officialFor } from './officialStations.ts';
 import { isAnbarCity } from './scheduleRoute.ts';
 import type { FuelProduct } from '../types/database.ts';
 
@@ -201,8 +201,22 @@ export type SchedulePurpose = 'generators' | 'export' | null;
  *  و`officialStations.ts`، وصفرُ اسمٍ ينتهي بـ«مولدات» أو «تصدير».
  *
  *  والفاصلُ يجوز أن يكون فراغاً: «مركز توزيع الرمادي مولدات» بلا شرطةٍ وسمٌ
- *  أيضاً — وإلّا نُشرت حمولةُ مولّداتٍ خبراً للسيارات لأنّ الكاتبَ نسي شرطة. */
-const PURPOSE_TAIL = /[\s\-–—ـ]+(مولدات|خط\s*سير\s*تصدير)\s*$/;
+ *  أيضاً — وإلّا نُشرت حمولةُ مولّداتٍ خبراً للسيارات لأنّ الكاتبَ نسي شرطة.
+ *
+ *  ── وأداةُ التعريف تجوز ─────────────────────────────────────────────────
+ *
+ *  **وقعت في جدولٍ حقيقيّ.** كتب صاحبُ المنصّة «طليحة الحكومية - خط سير
+ *  **ال**تصدير» (٢١ أيلول ٢٠٢٦) — بأداةٍ زائدةٍ على ما كان مكتوباً هنا. فلم
+ *  يُطابَق الوسمُ أصلاً، فوقع عطبان معاً:
+ *
+ *    ١) بقي الذيلُ في الاسم: «طليحة الحكومية خط سير التصدير» — فلا تُطابق
+ *       محطةً، وتخرج بلا منطقة.
+ *    ٢) **ولم تُوسَم.** وحمولةُ خطّ التصدير عابرةٌ لا تنزل — فتُنشر كازاً
+ *       للسيارات، ويقطع الناسُ إليها الطريقَ فلا يجدون شيئاً. وهو بعينه
+ *       الضررُ الذي وُضع الوسمُ لمنعه.
+ *
+ *  فتُقبل الأداةُ في الكلمتين معاً. */
+const PURPOSE_TAIL = /[\s\-–—ـ]+((?:ال)?مولدات|خط\s*سير\s*(?:ال)?تصدير)\s*$/;
 
 export function splitPurpose(line: string): { body: string; purpose: SchedulePurpose } {
   const m = line.match(PURPOSE_TAIL);
@@ -210,7 +224,8 @@ export function splitPurpose(line: string): { body: string; purpose: SchedulePur
   const body = line.slice(0, m.index).trim();
   // ولا يُفرَّغ سطر: «مولدات» وحدَها اسمٌ لم أفهمه، لا وسمٌ بلا محطة.
   if (normalizeName(body).length < 2) return { body: line.trim(), purpose: null };
-  return { body, purpose: m[1].startsWith('مولدات') ? 'generators' : 'export' };
+  // وبالاحتواء لا بالبداية: «المولدات» لا تبدأ بـ«مولدات».
+  return { body, purpose: m[1].includes('مولدات') ? 'generators' : 'export' };
 }
 
 /** «مصفى الصمود ( بيجي)» ← «مصفى الصمود (بيجي)».
@@ -383,8 +398,6 @@ const ALIAS_PAIRS: [string, string][] = [
 // بالمفتاح المطبَّع: «البريشة» و«البريشه» و«البريشـة» مفتاحٌ واحد.
 const ALIASES = new Map(ALIAS_PAIRS.map(([k, v]) => [normalizeName(k), v]));
 
-/** كلماتٌ لا تسمّي محطةً وحدَها بعد التطبيع (normalizeName يُسقط «محطة» و«المشيدة» أصلاً). */
-const GENERIC_WORDS = new Set(['الحكوميه', 'الاهليه', 'الرئيسيه']);
 
 /** الناحيةُ إن كانت مكتوبةً في السطر نفسِه.
  *

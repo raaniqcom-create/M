@@ -1,5 +1,5 @@
 import { normalizeName, searchKnownFuel } from './nearbyFuel.ts';
-import { CITY_WORDS, officialFor } from './officialStations.ts';
+import { CITY_WORDS, GENERIC_WORDS, officialFor } from './officialStations.ts';
 import { EXTRA_STATIONS, ROAD_ADDRESSES } from './roadStationsExtra.ts';
 import { ANBAR_CITY_NAMES } from './cities.ts';
 
@@ -31,13 +31,41 @@ export const isAnbarCity = (c: string): boolean => CITY_SET.has(c);
  *  على جانب بغداد («أنوار حديثة» كانت ستُطابق «أنوار المدينة» في بغداد).
  *  ولا تُشترط مساواةُ المدينة داخل الأنبار: الكتابُ يكتب القضاء («الرمادي»)
  *  ومساعدُ الطريق الناحية («حصيبة الشرقية»). */
-export function roadCoords(name: string, _city: string | null): { lat: number; lng: number } | null {
+export function roadCoords(name: string, city: string | null): { lat: number; lng: number } | null {
+  const full = normalizeName(name);
   // بالاسم كما هو، وبه بلا كلمات المدن («الحق الرمادي» في صفوفٍ نُشرت قبل المطابِق الجديد).
-  const bare = normalizeName(name).split(' ').filter((w) => w && !CITY_WORDS.has(w)).join(' ');
-  const top = [name, ...(bare && bare !== normalizeName(name) ? [bare] : [])]
-    .flatMap((t) => searchKnownFuel(t, 1))
-    .filter((h) => isAnbarCity(h.station.c))
-    .sort((a, b) => b.score - a.score)[0];
+  const bareWords = full.split(' ').filter((w) => w && !CITY_WORDS.has(w));
+  const bare = bareWords.join(' ');
+
+  // ── ونزعُ المدينة ينزع المميِّز، فيُحرس من جهتين ────────────────────────
+  //
+  // **قِيس على جدول ٢١ أيلول ٢٠٢٦ — سطران يسوقان الناسَ إلى مدينةٍ أخرى:**
+  //
+  //   «القائم الحكومية» → «الحكومية» وحدَها → «البغدادي الحكومية» بالاحتواء،
+  //       فالطريقُ إلى البغدادي وبينهما مئتان وخمسون كيلومتراً.
+  //   «أسوار القائم»    → «أسوار» → «أسوار المدينة» في الرمادي.
+  //
+  // والحارسُ الأوّلُ مكتوبٌ في المطابِق منذ ١٧ أيلول (`matchLoose`) ولم يُطبَّق
+  // هنا؛ والثاني جديد. وهذه الدالّةُ تصنع زرَّ «الطريق لها» — وطريقٌ إلى
+  // المكان الخطأ أسوأُ من لا طريق.
+  //
+  // ولا يُشترطان على الاسم كما وصل: ذاك يحمل مميِّزَه معه.
+  const bareUseful =
+    bare &&
+    bare !== full &&
+    bareWords.some((w) => w.length > 1 && !GENERIC_WORDS.has(w));
+
+  const byFull = searchKnownFuel(name, 1).filter((h) => isAnbarCity(h.station.c));
+  const byBare = bareUseful
+    ? searchKnownFuel(bare, 1)
+        .filter((h) => isAnbarCity(h.station.c))
+        // ومدينةُ السطر متى عُرفت: «أسوار القائم» لا تأخذ إحداثيّةَ الرمادي.
+        // ولا تُشترط على الاسم الكامل — هناك يبقى العذرُ قائماً: الكتابُ يكتب
+        // القضاء («الرمادي») ومساعدُ الطريق الناحية («حصيبة الشرقية»).
+        .filter((h) => !city || h.station.c === city)
+    : [];
+
+  const top = [...byFull, ...byBare].sort((a, b) => b.score - a.score)[0];
   if (!top || top.score < 70) return null;
   return { lat: top.station.la, lng: top.station.lo };
 }
