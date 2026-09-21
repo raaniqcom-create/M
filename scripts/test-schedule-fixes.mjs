@@ -9,7 +9,7 @@
 // `supabase/functions/telegram/index.ts`، وما بينهما خريطةٌ تُمرَّر.
 import assert from 'node:assert/strict';
 import { normalizeName } from '../lib/nearbyFuel.ts';
-import { MATCH_FLOOR, matchLine, readSchedule } from '../lib/schedule.ts';
+import { MATCH_FLOOR, matchLine, readManualLine, readSchedule } from '../lib/schedule.ts';
 
 let n = 0;
 const ok = (label, fn) => {
@@ -28,7 +28,7 @@ ok('اسمٌ لا يعرفه المسحُ ولا القوائم — كان يب�
   const before = matchLine(raw, []);
   assert.ok(before.score < MATCH_FLOOR, `درجةُ «${raw}» ${before.score}`);
   assert.equal(before.city, null);
-  assert.equal(before.fixed, undefined);
+  assert.equal(before.fromFix, undefined);
 
   // بعده: الاسمُ والمنطقةُ كما أقرّهما.
   const after = matchLine(raw, [], 'gasoline_regular', fixes([
@@ -36,7 +36,10 @@ ok('اسمٌ لا يعرفه المسحُ ولا القوائم — كان يب�
   ]));
   assert.equal(after.name, 'محطة وقود سيف الأنبار');
   assert.equal(after.city, 'حديثة');
-  assert.equal(after.fixed, true);
+  // `fromFix` تقول ما حمله التصحيحُ المطبَّق، و`fixed` تبقى للتصحيح الجديد
+  // وحدَه — فتطبيقُ محفوظٍ لا يُعاد حفظُه محشوّاً بتخمين المطابق.
+  assert.deepEqual(after.fromFix, { name: true, city: true });
+  assert.equal(after.fixed, undefined);
   // ونصُّ القناة يبقى في `raw`: هو سجلُّ ما وصل، وهو مفتاحُ التصحيح.
   assert.equal(after.raw, raw);
 });
@@ -47,7 +50,7 @@ ok('وتصحيحُ المنطقة وحدَها لا يفرض اسماً لم ي�
   const fixed = matchLine(raw, [], 'gasoline_regular', fixes([[raw, { city: 'النخيب' }]]));
   assert.equal(fixed.name, plain.name, 'الاسمُ كما كان');
   assert.equal(fixed.city, 'النخيب', 'والمنطقةُ ما كتبه');
-  assert.equal(fixed.fixed, true);
+  assert.deepEqual(fixed.fromFix, { name: false, city: true });
 });
 
 ok('والتصحيحُ يسبق المدينةَ الرسميّة — هو نظر إلى هذا السطر بعينه', () => {
@@ -68,7 +71,7 @@ ok('ويسبق جدولَ المرادفات المكتوبَ سلفاً', () =>
     ['البوريشة', { name: 'محطة تعبئة وقود الفردوس' }],
   ]));
   assert.equal(fixed.city, 'الفلوجة');
-  assert.equal(fixed.fixed, true);
+  assert.deepEqual(fixed.fromFix, { name: true, city: false });
 });
 
 console.log('وما يُربط بالمنصّة يبقى باسم المنصّة:');
@@ -87,7 +90,7 @@ ok('«محطة الجهدي» و«الجهدي المشيدة» مفتاحٌ و�
   for (const spelling of ['الجهدي', 'محطة الجهدي', 'الجهدي المشيدة', 'محطة تعبئة وقود الجهدي']) {
     const m = matchLine(spelling, [], 'gasoline_regular', f);
     assert.equal(m.city, 'المحمدي', spelling);
-    assert.equal(m.fixed, true, spelling);
+    assert.ok(m.fromFix, spelling);
   }
 });
 
@@ -100,12 +103,12 @@ ok('readSchedule تطبّق التصحيحَ على أسطرها', () => {
   ].join('\n');
   const f = fixes([['محطة ابو سيف الجديدة', { name: 'محطة وقود سيف الأنبار', city: 'حديثة' }]]);
   const out = readSchedule(post, [], f);
-  const row = out.lines.find((l) => l.fixed);
+  const row = out.lines.find((l) => l.fromFix);
   assert.ok(row, 'لم يُطبَّق التصحيح');
   assert.equal(row.name, 'محطة وقود سيف الأنبار');
   assert.equal(row.city, 'حديثة');
   // وبقيّةُ الأسطر كما كانت — «الامن» عنوانُ الرمادي الجديدة.
-  const other = out.lines.find((l) => !l.fixed);
+  const other = out.lines.find((l) => !l.fromFix);
   assert.equal(other.city, 'الرمادي');
 });
 
@@ -116,7 +119,70 @@ ok('الجدولُ بلا خريطةٍ يُقرأ حرفاً بحرفٍ كما �
   const b = JSON.stringify(readSchedule(post, [], new Map()));
   assert.equal(a, b);
   // ولا يحمل سطرٌ منها وسمَ `fixed`
-  assert.ok(!readSchedule(post, []).lines.some((l) => l.fixed));
+  assert.ok(!readSchedule(post, []).lines.some((l) => l.fromFix));
+});
+
+// ── ولا يُتعلَّم من المطابق نفسِه ─────────────────────────────────────────
+//
+// هذه القاعدةُ مكتوبةٌ في `20261006_schedule_fixes.sql`، وكُسرت في أوّل
+// تنفيذ: كان الوسمُ `boolean`، فمن صحّح المنطقةَ وحدَها يُحفظ معها اسمُ
+// المطابق كأنّه اسمٌ أملاه. والفحصُ يحرسها بمحاكاة `learnFixes`.
+console.log('ولا يُحفظ إلّا ما لمسته اليد:');
+const learned = (line) => ({
+  station_name: line.fixed === 'name' || line.fixed === 'both' ? line.name : null,
+  city: line.fixed === 'city' || line.fixed === 'both' ? line.city : null,
+});
+ok('تصحيحُ المنطقة وحدَها لا يحفظ اسماً', () => {
+  const got = learned({ fixed: 'city', name: 'محطة اخترعها المطابق', city: 'هيت' });
+  assert.equal(got.station_name, null, 'حُفظ اسمُ المطابق');
+  assert.equal(got.city, 'هيت');
+});
+ok('وتصحيحُ الاسم وحدَه لا يحفظ منطقةً مستنتَجة', () => {
+  const got = learned({ fixed: 'name', name: 'محطة وقود التقى', city: 'الفلوجة' });
+  assert.equal(got.station_name, 'محطة وقود التقى');
+  assert.equal(got.city, null, 'حُفظت منطقةُ المطابق فتسبق القوائمَ المكتوبةَ بيد');
+});
+ok('والاثنان معاً حين صُحّحا معاً', () => {
+  const got = learned({ fixed: 'both', name: 'محطة س', city: 'حديثة' });
+  assert.equal(got.station_name, 'محطة س');
+  assert.equal(got.city, 'حديثة');
+});
+ok('وسطرٌ لم يُلمس لا يُحفظ منه شيء', () => {
+  const got = learned({ fixed: undefined, name: 'أيّ اسم', city: 'أيّ منطقة' });
+  assert.equal(got.station_name, null);
+  assert.equal(got.city, null);
+});
+
+// ── ووسمُ الغرض يُقرأ في السطر اليدويّ ───────────────────────────────────
+//
+// **كان لا يُقرأ فيه إطلاقاً.** فحمولةُ مولّداتٍ تُلصق بيدٍ كانت تُنشر كازاً
+// للسيارات، ويُشعَر بها تسعةَ عشرَ ألفاً — وحمولةُ خطّ التصدير عابرةٌ لا تنزل.
+console.log('ووسمُ الغرض في السطر اليدويّ:');
+for (const [line, name, purpose] of [
+  ['طليحة الحكومية - الرطبة - كاز - خط سير التصدير', 'طليحة الحكومية', 'export'],
+  ['مركز توزيع الرمادي - الرمادي - كاز - مولدات', 'مركز توزيع الرمادي', 'generators'],
+  ['طليحة الحكومية - خط سير التصدير - كاز', 'طليحة الحكومية', 'export'],
+  ['مركز توزيع الرمادي مولدات', 'مركز توزيع', 'generators'],
+]) {
+  ok(`«${line}»`, () => {
+    const one = readManualLine(line);
+    assert.equal(one.name, name, 'الوسمُ بقي في الاسم');
+    assert.equal(one.purpose, purpose);
+  });
+}
+ok('وسطرٌ بلا وسمٍ يبقى بلا وسم', () => {
+  const one = readManualLine('محطة وادي حجلان - حديثة - محسن');
+  assert.equal(one.name, 'محطة وادي حجلان');
+  assert.equal(one.purpose, null);
+  assert.equal(one.product, 'gasoline_premium');
+});
+ok('والمنطقةُ المنزوعةُ من الاسم تصل المطابِقَ تلميحاً', () => {
+  // «مركز توزيع الرمادي مولدات»: تُنزع الرمادي من الاسم، ومراكزُ التوزيع
+  // اثنان — فكان يُختار مركزُ الفلوجة لسطرٍ يقول الرمادي.
+  const one = readManualLine('مركز توزيع الرمادي مولدات');
+  assert.equal(matchLine(one.name, [], 'kerosene', undefined, one.city).name, 'مركز توزيع الرمادي');
+  const f = readManualLine('مركز توزيع الفلوجة مولدات');
+  assert.equal(matchLine(f.name, [], 'kerosene', undefined, f.city).name, 'مركز توزيع الفلوجة');
 });
 
 console.log(`\n${n} فحصاً مرّت.`);

@@ -2615,14 +2615,24 @@ const fixWord = (n: number) =>
 
 async function learnFixes(lines: ScheduleLine[]): Promise<number> {
   const now = new Date().toISOString();
+  // ── ولا يُحفظ إلّا الحقلُ الذي لمسه بيده ────────────────────────────────
+  //
+  // **كان يُحفظ الحقلان معاً متى وُسم السطر.** فمن صحّح المنطقةَ وحدَها كان
+  // يُكتب معها `station_name` = ما استنتجه المطابق — فيصير تخمينُ الآلة اسماً
+  // «أملاه صاحبُ المنصّة»، يسبق القوائمَ المنسوخةَ بيدٍ ولا يُراجَع أبداً.
+  // وهو بعينه ما تمنعه هجرةُ الجدول بنصّها: «لا يُتعلَّم من المطابق نفسِه».
+  //
+  // ومن صحّح الاسمَ وحدَه كان يُحفظ معه المدينةُ المستنتَجة، فتسبق من بعدُ
+  // مدينةَ `officialStations.ts` المكتوبةَ بيدٍ — عطبٌ ثانٍ من الجذر نفسِه.
   const rows = lines
     .filter((l) => l.fixed && l.raw?.trim())
     .map((l) => ({
       raw_key: normalizeName(l.raw),
       raw_text: l.raw.trim(),
-      station_name: normalizeName(l.name) === normalizeName(l.raw) ? null : l.name,
-      city: l.city,
-      station_id: l.stationId,
+      station_name: l.fixed === 'name' || l.fixed === 'both' ? l.name : null,
+      city: l.fixed === 'city' || l.fixed === 'both' ? l.city : null,
+      // و`station_id` لا يُكتب: الربطُ يُحسب من جديدٍ في كلّ جدولٍ بالاسم،
+      // ومعرّفٌ محفوظٌ يشيخ — محطةٌ حُذفت أو نُقلت تبقى مفروضةً على السطر.
       updated_at: now,
     }))
     // ولا صفَّ لا يقول شيئاً — وهو قيدُ الجدول نفسُه.
@@ -2741,18 +2751,23 @@ async function proposeManual(chat: number, userId: number, text: string) {
     if (/^\s*التاريخ\s*[:：]/.test(row)) continue;
     const one = readManualLine(row);
     if (!one) continue;
-    const m = matchLine(one.name, platform, one.product ?? 'gasoline_regular', fixes);
+    const m = matchLine(one.name, platform, one.product ?? 'gasoline_regular', fixes, one.city);
     // الاسمُ من النظام متى عُرف (المنصّةُ، أو الرسميُّ، أو مساعدُ الطريق فوق
     // الحدّ) — «عند وضع الجدول الجديد أريد النتيجةَ مثلَ الموجود في الجدول
     // الحاليّ» (١٦ أيلول). وما لم يُعرف يبقى كما كتبه صاحبُ المنصّة.
     // والمدينةُ الرسميّة تسبق ما كُتب: طليحة في الرطبة وإن كُتبت تحت الرمادي.
     // و`m.fixed` معها: تصحيحٌ محفوظٌ معرفةٌ كمعرفة القوائم — ولولاها لَرُدَّ
     // الاسمُ المصحَّحُ إلى ما كتبته القناةُ لأنّ المسحَ لا يعرفه.
-    const known = !!m.stationId || m.score >= MATCH_FLOOR || !!officialFor(one.name) || !!m.fixed;
+    const known = !!m.stationId || m.score >= MATCH_FLOOR || !!officialFor(one.name) || !!m.fromFix?.name;
     lines.push({
       ...m,
-      city: m.fixed || officialFor(one.name) ? m.city : (one.city ?? m.city),
+      // **وما كتبه الليلةَ يسبق تصحيحاً لا منطقةَ فيه.** كان الشرطُ `m.fixed`
+      // وحدَه، فتصحيحٌ محفوظٌ للاسم — لا منطقةَ معه — كان يرمي المنطقةَ التي
+      // كتبها في السطر نفسِه ويضع ما استنتجه المطابق.
+      city: m.fromFix?.city || officialFor(one.name) ? m.city : (one.city ?? m.city),
       name: known ? m.name : one.name,
+      // والوسمُ يركب السطر: قراءتُه بلا حملِه تُبقي العطبَ كما كان.
+      ...(one.purpose ? { purpose: one.purpose } : {}),
     });
   }
 
@@ -2796,7 +2811,7 @@ async function correctSchedule(chat: number, userId: number, d: Draft, raw: stri
     // لا يصلها وقود، والمعاينةُ تقول «مسجّلة» فيُصدَّق.
     const old = sched.lines[i];
     const m = matchLine(v, await platformStations(), old.product, await scheduleFixes());
-    const known = !!m.stationId || m.score >= MATCH_FLOOR || !!officialFor(v) || !!m.fixed;
+    const known = !!m.stationId || m.score >= MATCH_FLOOR || !!officialFor(v) || !!m.fromFix?.name;
     // و`matchLine` تطابق اسماً ولا تعرف قسماً: المصفى والغرضُ يُحملان من السطر
     // القديم. ولولا ذلك لَفقد صفُّ مولّداتٍ وسمَه لأنّ المشغّل صحّح حرفاً في
     // اسمه — فيُنشر كازاً للسيارات ويُكتب «متوقَّع» في لوحة المحطة.
@@ -2816,11 +2831,12 @@ async function correctSchedule(chat: number, userId: number, d: Draft, raw: stri
       refinery: old.refinery,
       purpose: old.purpose,
       key: old.key,
-      fixed: true,
+      // وما صُحّح يُسمّى: من صحّح المنطقةَ ثمّ الاسمَ صحّحهما معاً.
+      fixed: old.fixed === 'city' || old.fixed === 'both' ? 'both' : 'name',
     };
   } else {
     sched.lines[i].city = v;
-    sched.lines[i].fixed = true;
+    sched.lines[i].fixed = sched.lines[i].fixed === 'name' || sched.lines[i].fixed === 'both' ? 'both' : 'city';
   }
 
   sched.edit = undefined;
@@ -2919,7 +2935,7 @@ async function editRoute(chat: number, userId: number, data: string, msgId?: num
     // واختيارُ المنطقة بالزرّ تصحيحٌ كالكتابة بالحرف — فيُحفظ مثلَه.
     if (city) {
       sched.lines[i].city = city;
-      sched.lines[i].fixed = true;
+      sched.lines[i].fixed = sched.lines[i].fixed === 'name' || sched.lines[i].fixed === 'both' ? 'both' : 'city';
     }
     await save();
     return void (await showSchedule(chat, sched, msgId));

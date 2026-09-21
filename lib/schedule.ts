@@ -44,9 +44,17 @@ export interface ScheduleLine {
   refinery?: string | null;
   /** غرضُ الحمولة — وسمُ صفٍّ لا منتجٌ جديد. */
   purpose?: SchedulePurpose;
-  /** طُبّق على هذا السطر تصحيحٌ محفوظٌ لصاحب المنصّة — فهو معروفٌ ولو لم
-   *  تبلغ المطابقةُ حدَّها. */
-  fixed?: boolean;
+  /** ما صحّحه صاحبُ المنصّة بيده في المحرّر — وهو وحدَه ما يُتعلَّم منه.
+   *
+   *  **ويُسمّى الحقلُ لا يُرفع عَلَمٌ فقط.** كان `boolean`، فمن صحّح المنطقةَ
+   *  وحدَها كان يُحفظ معها **اسمُ المطابق** كأنّه اسمٌ أملاه — وهو بعينه ما
+   *  تمنعه `20261006_schedule_fixes.sql`: «لا يُتعلَّم من المطابق نفسِه». */
+  fixed?: 'name' | 'city' | 'both';
+  /** ما حمله التصحيحُ المحفوظُ المطبَّقُ على هذا السطر — لا ما صُحّح الآن.
+   *
+   *  والفرقُ لازم: `fixed` تُملي ما يُحفظ، و`fromFix` تُملي ما يُعرض. وخلطُهما
+   *  يجعل تطبيقَ تصحيحٍ قديمٍ يُعيد حفظَه محشوّاً بتخمين المطابق. */
+  fromFix?: { name: boolean; city: boolean };
 }
 
 export interface ParsedSchedule {
@@ -217,6 +225,17 @@ export type SchedulePurpose = 'generators' | 'export' | null;
  *
  *  فتُقبل الأداةُ في الكلمتين معاً. */
 const PURPOSE_TAIL = /[\s\-–—ـ]+((?:ال)?مولدات|خط\s*سير\s*(?:ال)?تصدير)\s*$/;
+
+/** الوسمُ يقف وحدَه في جزءٍ من سطرٍ مفصولٍ بشرطات: «الاسم - المنطقة - كاز -
+ *  مولدات»، أو «طليحة - خط سير التصدير - كاز». و`PURPOSE_TAIL` تشترط آخرَ
+ *  السطر، فلا تراه إن جاء الوقودُ بعده. */
+const PURPOSE_WORD = /^\s*((?:ال)?مولدات|خط\s*سير\s*(?:ال)?تصدير)\s*$/;
+
+export function purposeWord(part: string): SchedulePurpose {
+  const m = part.match(PURPOSE_WORD);
+  if (!m) return null;
+  return m[1].includes('مولدات') ? 'generators' : 'export';
+}
 
 export function splitPurpose(line: string): { body: string; purpose: SchedulePurpose } {
   const m = line.match(PURPOSE_TAIL);
@@ -492,7 +511,9 @@ export function matchLine(
   raw: string,
   platform: PlatformStation[],
   product: FuelProduct = 'gasoline_regular',
-  fixes?: ScheduleFixes
+  fixes?: ScheduleFixes,
+  /** منطقةٌ يعرفها المنادي ولا يحملها النصّ — انظر `matchLoose`. */
+  cityHint?: string | null
 ): ScheduleLine {
   // ── وتصحيحُ صاحب المنصّة قبل كلّ شيء ───────────────────────────────────
   //
@@ -506,7 +527,7 @@ export function matchLine(
   const fix = fixes?.get(normalizeName(raw));
   // المرادفُ يُبدّل السطرَ كلَّه: للبحث في المسح وللربط بالاسم معاً.
   const text = fix?.name ?? ALIASES.get(normalizeName(raw)) ?? raw;
-  const line = matchLoose(raw, text, platform, product);
+  const line = matchLoose(raw, text, platform, product, cityHint);
 
   // ── والاسمُ الرسميُّ والمكانُ الرسميُّ يغلبان ──────────────────────────
   //
@@ -536,7 +557,9 @@ export function matchLine(
     ...out,
     name: out.stationId ? out.name : (fix.name ?? out.name),
     city: fix.city ?? out.city,
-    fixed: true,
+    // **ولا تُرفع `fixed` هنا.** تطبيقُ تصحيحٍ محفوظٍ ليس تصحيحاً جديداً؛ ولو
+    // رُفعت لَأُعيد حفظُ السطر عند كلّ نشرٍ ومعه ما استنتجه المطابقُ حولَه.
+    fromFix: { name: fix.name != null, city: fix.city != null },
   };
 }
 
@@ -544,7 +567,8 @@ function matchLoose(
   raw: string,
   text: string,
   platform: PlatformStation[],
-  product: FuelProduct
+  product: FuelProduct,
+  cityHint?: string | null
 ): ScheduleLine {
   // ── الاسمُ ولو لصق به اسمُ المدينة ─────────────────────────────────────
   //
@@ -566,7 +590,14 @@ function matchLoose(
   const genericOnly = !named && words.some((w) => GENERIC_WORDS.has(w));
   const bareUseful = bare.split(' ').some((w) => w.length > 1 && !GENERIC_WORDS.has(w));
   // وعند تساوي الدرجة تُفضَّل محطةُ مدينةِ السطر: «مركز توزيع» في الرمادي والفلوجة.
-  const lineCityHint = cityInText(raw);
+  // ── والمنطقةُ التي نُزعت من الاسم لا تضيع ───────────────────────────────
+  //
+  // «مركز توزيع الرمادي مولدات» بلا فواصل: `readManualLine` تقرأ المنطقةَ من
+  // السطر ثمّ **تنزع كلمتَها من الاسم** — فيصل هنا «مركز توزيع» مجرَّداً،
+  // ومراكزُ التوزيع اثنان. فكان يُختار مركزُ الفلوجة لسطرٍ يقول الرمادي.
+  //
+  // فالمنادي يمرّر ما قرأه، ويُستعمل حين لا يقوله النصُّ بنفسه.
+  const lineCityHint = cityInText(raw) ?? cityHint ?? null;
   const candidates = (genericOnly ? [] : [text, ...(bare && bareUseful && bare !== normalizeName(text) ? [bare] : [])])
     .flatMap((t) => searchKnownFuel(t, 3))
     .filter((h) => isAnbarCity(h.station.c))
@@ -610,7 +641,7 @@ function matchLoose(
    *  قِيس على اثنين وثلاثين صفّاً منشوراً: ستّةٌ تُربط، وصفرُ التباس، وصفرُ
    *  مخالفةٍ لربطٍ قائم. */
   const lineWords = new Set(key.split(' ').filter(Boolean));
-  const lineCity = cityInText(raw);
+  const lineCity = lineCityHint;
   const byName = () => {
     const exact = platform.find((s) => normalizeName(s.name) === key);
     if (exact) return exact;
@@ -742,10 +773,25 @@ export interface ManualLine {
   name: string;
   city: string | null;
   product: FuelProduct | null;
+  /** غرضُ الحمولة إن وُسم — كما يُقرأ من منشور القناة سواءً بسواء. */
+  purpose?: SchedulePurpose;
 }
 
 export function readManualLine(raw: string): ManualLine | null {
-  const parts = raw
+  // ── والوسمُ يُقرأ هنا كما يُقرأ في منشور القناة ─────────────────────────
+  //
+  // **كان لا يُقرأ في هذا المسار إطلاقاً.** فـ«مركز توزيع الرمادي - الرمادي -
+  // كاز - مولدات» يخرج اسمُها «مركز توزيع الرمادي مولدات» — فلا تُطابق شيئاً —
+  // **وبلا وسم**، فتُنشر كازاً للسيارات ويُشعَر بها تسعةَ عشرَ ألفاً. وحمولةُ
+  // المولّدات لا تُباع لسائق، وحمولةُ خطّ التصدير عابرةٌ لا تنزل أصلاً.
+  //
+  // ويُقرأ من موضعين: ذيلِ السطر (`splitPurpose`)، وجزءٍ يقف فيه وحدَه —
+  // لأنّ الوقودَ يأتي بعده في هذا المسار، فلا يكون الوسمُ آخرَ السطر.
+  const tail = splitPurpose(raw);
+  let purpose: SchedulePurpose = tail.purpose;
+  const line = tail.purpose ? tail.body : raw;
+
+  const parts = line
     .split(/[-،|]+/)
     .map((x) => x.trim())
     .filter(Boolean);
@@ -760,6 +806,14 @@ export function readManualLine(raw: string): ManualLine | null {
     let city: string | null = null;
 
     for (const part of parts.slice(1)) {
+      // والوسمُ أوّلاً: لا يلتبس بوقودٍ ولا بمنطقة، وتركُه يُلحقه بالاسم.
+      if (!purpose) {
+        const g = purposeWord(part);
+        if (g) {
+          purpose = g;
+          continue;
+        }
+      }
       if (!product) {
         const p = lineProduct(part);
         if (p) {
@@ -799,15 +853,15 @@ export function readManualLine(raw: string): ManualLine | null {
       }
     }
     const name = [head, ...extra].join(' ').trim();
-    return name ? { name, city, product } : null;
+    return name ? { name, city, product, purpose } : null;
   }
 
   // ── وسطرٌ بلا فواصل ─────────────────────────────────────────────────────
   //
   // «محطة وادي حجلان حديثة محسن» — يُقرأ الوقودُ والمنطقةُ من السطر كلِّه، ثمّ
   // تُنزع كلماتُهما من الاسم. ولو تُركت لَصار اسمُ المحطة يحمل ناحيتَها ووقودَها.
-  const product = lineProduct(raw);
-  const city = cityInText(raw);
+  const product = lineProduct(line);
+  const city = cityInText(line);
   const drop = new Set<string>();
   if (product) for (const w of normalizeName(PRODUCT_LABELS[product]).split(' ')) if (w) drop.add(w);
   if (city) for (const w of normalizeName(city).split(' ')) if (w) drop.add(w);
@@ -816,7 +870,7 @@ export function readManualLine(raw: string): ManualLine | null {
     const n = normalizeName(w);
     return n.startsWith('ال') ? n.slice(2) : n;
   };
-  const name = raw
+  const name = line
     .split(/\s+/)
     .filter((w) => {
       const n = normalizeName(w);
@@ -827,7 +881,9 @@ export function readManualLine(raw: string): ManualLine | null {
     .join(' ')
     .trim();
 
-  return name ? { name, city, product } : { name: raw.trim(), city, product };
+  return name
+    ? { name, city, product, purpose }
+    : { name: line.trim(), city, product, purpose };
 }
 
 /** المنشورُ كاملاً: قراءةٌ ثمّ مطابقةُ كلّ سطر. */

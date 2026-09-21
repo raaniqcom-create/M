@@ -321,7 +321,11 @@ export function readOfficialTable(
       const m = matchLine(name, platform, product, fixes);
       // المدينةُ الرسميّة (officialStations.ts) تسبق عمودَ الكتاب: كتبها الكتابُ
       // «طليحة» تحت الرمادي وهي على الكيلو ١٦٠ في الرطبة.
-      lines.push({ ...m, city: officialFor(name) ? m.city : (city ?? m.city) });
+      //
+      // **وتصحيحُ صاحب المنصّة يسبقهما.** كان الشرطُ `officialFor` وحدَه، فمنطقةٌ
+      // صحّحها بيده وحُفظت (`schedule_fixes`) يرميها عمودُ الكتاب في كلّ كتابٍ
+      // بعده — فيُصحّحها من جديد، وهو بعينه ما بُني الحفظُ ليمنعه.
+      lines.push({ ...m, city: m.fromFix?.city || officialFor(name) ? m.city : (city ?? m.city) });
     }
   }
 
