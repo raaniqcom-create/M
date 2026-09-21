@@ -44,7 +44,8 @@ ok('السعرُ فوق الخطوة الأولى لا في الرابعة', () 
 // **ويُقرأ من القاعدة لا يُكتب في المكوّن.** رقمٌ مكتوبٌ هنا يفترق عمّا
 // يُحصَّل يومَ تُعدَّل الباقةُ من اللوحة — وهو التفاجؤُ نفسُه مقلوباً.
 ok('والرقمُ حيٌّ من wash_plans', () => {
-  assert.match(form, /cheapest\.price_iqd\.toLocaleString\('en-US'\)/);
+  assert.match(form, /dueNow!\.toLocaleString\('en-US'\)/, 'الرقمُ المعروضُ ليس محسوباً من الإعداد');
+  assert.match(form, /const cheapest = cfg\?\.plans/, 'مصدرُه ليس باقاتِ القاعدة');
   const bar = form.slice(form.indexOf('الاشتراك الحالي') - 900, form.indexOf('الاشتراك الحالي') + 600);
   assert.equal(/2[0٬,]?0{3}/.test(bar.replace(/\s/g, '')), false, 'سعرٌ مكتوبٌ بيده في الشريط');
 });
@@ -56,19 +57,37 @@ ok('وأرخصُ باقةٍ لا أوّلُ صفّ', () => {
   assert.equal(/cheapest = cfg\?\.plans\[0\]/.test(form), false);
 });
 
-// وشريطٌ يقول «٢٠٬٠٠٠» وأوّلُ شهرٍ مجّانيٌّ يبخس المنصّةَ حقَّها.
-ok('والعرضُ إن وُجد يُقال مع السعر', () => {
-  assert.match(form, /const firstMonth =/);
-  assert.match(form, /trial_days/);
-  assert.match(form, /promo_first_month/);
-  assert.match(form, /\{cheapest && firstMonth && \(/, 'العرضُ يُرسم بلا سعرٍ فوقه');
+// **والرقمُ الكبيرُ ما يُدفع الآن، لا سعرُ القائمة.** «هنا يبين للناس أن
+// الدفع 40,000 وهذا سيسيء الفهم» — وكان يكتب سعرَ الباقة كبيراً وعرضَ
+// الإطلاق باهتاً تحته، فمن نظر نظرةً واحدةً قرأ ضِعفَ ما سيدفع.
+ok('البارزُ ما يُخرجه من جيبه اليوم', () => {
+  assert.match(form, /const dueNow =/);
+  assert.match(form, /firstMonthPrice\(cheapest, cfg\?\.promo_first_month \?\? 0, false\)/);
+  assert.match(form, /\{dueNow!\.toLocaleString\('en-US'\)\}/, 'الكبيرُ ليس ما يُدفع');
+  assert.equal(
+    /font-black tabular-nums[\s\S]{0,120}cheapest\.price_iqd\.toLocaleString/.test(form),
+    false,
+    'سعرُ القائمة ما زال هو الكبير'
+  );
+});
+
+// وإخفاءُ ما بعده تفاجؤٌ مؤجَّلٌ لا وفرُ كلمات — والشريطُ وُضع لمنع التفاجؤ.
+ok('وسعرُ ما بعده مذكورٌ صريحاً', () => {
+  assert.match(form, /const after = cheapest && dueNow !== null && dueNow !== cheapest\.price_iqd/);
+  assert.match(form, /ثمّ \{iqd\(after\)\} شهريّاً/);
+  assert.match(form, /const onTrial =/, 'التجربةُ المجّانيّة لا تُميَّز');
+  assert.match(form, /ثمّ\{' '\}\n              \{iqd\(cheapest\.price_iqd\)\} شهريّاً/, 'التجربةُ بلا سعرِ ما بعدها');
 });
 
 // `promo` تُعلَن بـ`const` فلا تُرفع: قراءتُها فوق إعلانها خطأُ بناء — كشفه tsc.
 ok('وترتيبُ الإعلان سليم', () => {
   assert.ok(
-    form.indexOf('const [promo, setPromo]') < form.indexOf('const firstMonth ='),
-    '`firstMonth` تسبق `promo` — والقراءةُ قبل الإعلان تُسقط البناء'
+    form.indexOf('const [promo, setPromo]') < form.indexOf('const onTrial ='),
+    '`onTrial` تسبق `promo` — والقراءةُ قبل الإعلان تُسقط البناء'
+  );
+  assert.ok(
+    form.indexOf('const cheapest =') < form.indexOf('const dueNow ='),
+    '`dueNow` تقرأ `cheapest` قبل إعلانها'
   );
 });
 

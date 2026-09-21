@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { ANBAR_CITIES } from '@/lib/cities';
 import { displayPhone, isValidIraqiMobile, phoneToEmail } from '@/lib/phone';
-import { awaitAuthReady, iqd, limitLabel, time12, VEHICLE_HINT, VEHICLE_LABELS, VEHICLE_TYPES, WASH, type CarWash } from '@/lib/wash';
+import { awaitAuthReady, firstMonthPrice, iqd, limitLabel, time12, VEHICLE_HINT, VEHICLE_LABELS, VEHICLE_TYPES, WASH, type CarWash } from '@/lib/wash';
 import { useWashConfig } from '@/lib/washConfig';
 import { num } from '@/lib/num';
 import { TimeSelect } from './TimeSelect';
@@ -123,13 +123,25 @@ export function WashRegisterForm() {
   const [promo, setPromo] = useState<'free' | 'paid' | null>(null);
 
   // بعد `promo` لا قبلها: تُقرأ منها، والإعلانُ عنها بـ`const` لا يُرفع.
-  /** ما يُدفع أوّلَ شهرٍ إن خالف السعرَ المعلَن — وإلّا لا سطرَ زائد. */
-  const firstMonth =
-    promo === 'free' && (cfg?.trial_days ?? 0) > 0
-      ? `أوّل ${cfg!.trial_days} يوماً مجّاناً — مدينتك ضمن عرض الانطلاق`
-      : (cfg?.promo_first_month ?? 0) > 0
-        ? `عرض الإطلاق: أوّل شهر ${iqd(cfg!.promo_first_month)}`
-        : null;
+  //
+  // ── **الرقمُ الكبيرُ هو ما يُدفع الآن، لا سعرُ القائمة** ──────────────
+  //
+  // «هنا يبين للناس أن الدفع 40,000 وهذا سيسيء الفهم» — صاحبُ المنصّة. وكان
+  // الشريطُ يكتب سعرَ الباقة كبيراً (٤٠٬٠٠٠) وعرضَ الإطلاق (٢٠٬٠٠٠) سطراً
+  // باهتاً تحته. فمن نظر نظرةً واحدةً — وأكثرُ الناس كذلك — قرأ ضِعفَ ما
+  // سيدفع، وانصرف.
+  //
+  // فصار البارزُ **ما يُخرجه من جيبه اليوم**، وسعرُ ما بعده سطراً تحته.
+  // والشريطُ وُضع أصلاً «كي لا يسجل و يتفاجئ بالاسعار» — ورقمٌ أعلى من
+  // الحقيقة يُنفّر قبل التسجيل كما يُفاجئ بعده.
+  const onTrial = promo === 'free' && (cfg?.trial_days ?? 0) > 0;
+  /** ما يُدفع في أوّل شهر — عرضُ الإطلاق إن كان أقلّ، وإلّا سعرُ الباقة. */
+  const dueNow =
+    cheapest && !onTrial
+      ? firstMonthPrice(cheapest, cfg?.promo_first_month ?? 0, false)
+      : null;
+  /** وسعرُ ما بعده — يُذكر فقط إن خالف ما يُدفع الآن، فلا يُخفى شيء. */
+  const after = cheapest && dueNow !== null && dueNow !== cheapest.price_iqd ? cheapest.price_iqd : null;
 
   // تصديرٌ ساكن: الاستعلامُ يُقرأ في أثرٍ لا أثناء الرسم.
   useEffect(() => {
@@ -490,20 +502,36 @@ export function WashRegisterForm() {
         * يقول «٢٠٬٠٠٠» وأوّلُ شهرٍ مجّانيٌّ يبخس المنصّةَ حقَّها.
         */}
       {cheapest && (
-        <div className="-mt-1 flex items-center justify-between gap-2 rounded-xl border border-brand-100 bg-brand-50 px-3 py-2.5">
-          <span className="text-[11.5px] font-bold text-brand-900">الاشتراك الحالي</span>
-          <span className="flex items-baseline gap-1 text-brand-800">
-            <b className="text-[17px] font-black tabular-nums leading-none">
-              {cheapest.price_iqd.toLocaleString('en-US')}
-            </b>
-            <small className="text-[11px] font-bold">دينار / شهر</small>
-          </span>
+        <div className="-mt-1 rounded-xl border border-brand-100 bg-brand-50 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-bold text-brand-900">
+              {onTrial ? 'أوّل فترة' : after ? 'تدفع الآن' : 'الاشتراك الحالي'}
+            </span>
+            <span className="flex items-baseline gap-1 text-brand-800">
+              {onTrial ? (
+                <b className="text-[17px] font-black leading-none">مجّاناً</b>
+              ) : (
+                <>
+                  <b className="text-[17px] font-black tabular-nums leading-none">
+                    {dueNow!.toLocaleString('en-US')}
+                  </b>
+                  <small className="text-[11px] font-bold">دينار / شهر</small>
+                </>
+              )}
+            </span>
+          </div>
+          {/* وما بعده يُذكر صريحاً — إخفاؤه تفاجؤٌ مؤجَّلٌ لا وفرُ كلمات. */}
+          {onTrial ? (
+            <p className="mt-1 text-[11px] font-semibold text-brand-800/80">
+              {cfg!.trial_days} يوماً مجّاناً — مدينتك ضمن عرض الانطلاق · ثمّ{' '}
+              {iqd(cheapest.price_iqd)} شهريّاً
+            </p>
+          ) : after ? (
+            <p className="mt-1 text-[11px] font-semibold text-brand-800/80">
+              عرض الإطلاق لأوّل شهر · ثمّ {iqd(after)} شهريّاً
+            </p>
+          ) : null}
         </div>
-      )}
-      {cheapest && firstMonth && (
-        <p className="-mt-3 rounded-lg bg-amber-50 px-3 py-1.5 text-center text-[11px] font-bold text-amber-800">
-          {firstMonth}
-        </p>
       )}
 
       <div>
