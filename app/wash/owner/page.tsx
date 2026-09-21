@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'لوحة المغسلة | المحط
 /** ‎/wash/owner/ — لوحةُ صاحب المغسلة؛ و`?id=` تفتحها للإدارة على أيّ مغسلة (نمطُ app/place). */
 export default function WashOwnerPage() {
   return (
-    <WashGate>
+    <WashGate open="owner">
       <Suspense fallback={<main className="mx-auto max-w-md px-4 py-10" />}>
         <WashOwnerScreen />
       </Suspense>

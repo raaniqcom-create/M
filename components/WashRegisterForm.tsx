@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { ANBAR_CITIES } from '@/lib/cities';
 import { displayPhone, isValidIraqiMobile, phoneToEmail } from '@/lib/phone';
-import { awaitAuthReady, iqd, limitLabel, time12, VEHICLE_HINT, VEHICLE_LABELS, VEHICLE_TYPES, type CarWash } from '@/lib/wash';
+import { awaitAuthReady, iqd, limitLabel, time12, VEHICLE_HINT, VEHICLE_LABELS, VEHICLE_TYPES, WASH, type CarWash } from '@/lib/wash';
 import { useWashConfig } from '@/lib/washConfig';
 import { num } from '@/lib/num';
 import { TimeSelect } from './TimeSelect';
@@ -414,8 +414,10 @@ export function WashRegisterForm() {
         <a href="/wash/owner/" className="btn-ghost w-full">
           لوحة المغسلة
         </a>
-        <a href="/wash/" className="btn-ghost w-full">
-          العودة إلى المغاسل
+        {/* والدليلُ ما زال مغلقاً حتى تُجمع المغاسل — فزرٌّ يقود إليه يُنهي
+            تسجيلاً ناجحاً بـ«هذه الصفحة ليست متاحة بعد». يتبع `WASH.active`. */}
+        <a href={WASH.active ? '/wash/' : '/'} className="btn-ghost w-full">
+          {WASH.active ? 'العودة إلى المغاسل' : 'العودة إلى المحطات'}
         </a>
       </div>
     );

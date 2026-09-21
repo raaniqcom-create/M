@@ -40,12 +40,11 @@ const SLIDES = [
 const DWELL = 5000;
 const WASH_DWELL = 8000;
 
-/** «عندك محطة غسل سيارات؟» — إعلانُ المغاسل، ولحساب الإدارة وحدَه الآن.
+/** «عندك محطة غسل سيارات؟» — إعلانُ المغاسل، وهو **عامٌّ للجميع** الآن.
  *
- *  ── ولماذا الإدارةُ وحدَها ───────────────────────────────────────────────
- *
- *  «الان لحساب الادارة فقط» — صاحبُ المنصّة. فهو يراه حيّاً في مكانه قبل أن
- *  يصل أربعةَ عشرَ ألفَ زائر. وفتحُه للجميع سطرٌ واحدٌ حين يقول.
+ *  عُرض للإدارة وحدَها يوماً واحداً («الان لحساب الادارة فقط») حتى يراه صاحبُ
+ *  المنصّة حيّاً في مكانه، ثمّ فُتح. وبابُه — `/wash/register/` — فُتح معه:
+ *  إعلانٌ عامٌّ يقود إلى حارسِ إدارةٍ دعوةٌ إلى باب مغلق.
  *
  *  ── والرقمُ رأسٌ واحدٌ لكلّ مدنه ──────────────────────────────────────────
  *
@@ -62,11 +61,11 @@ const WASH_DWELL = 8000;
  *
  *  وإن لم يصل الرقمُ — لا مدينةَ مختارة، أو ردّت القاعدةُ خطأً — فالشريحةُ
  *  تُعرض بنصٍّ عامّ ولا تُخفى: الدعوةُ هي المقصودُ، والرقمُ زيادةٌ فيها. */
-function useWashReach(cities: string[] | null, on: boolean) {
+function useWashReach(cities: string[] | null) {
   const [reach, setReach] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!on || !cities?.length) return;
+    if (!cities?.length) return;
     let alive = true;
     // `.catch` لا يصحّ على `PostgrestBuilder` وحدَه: يردّ `PromiseLike` لا
     // `Promise`، والخطأُ يُقرأ من `error` في الرد. و`Promise.resolve` تلفّه
@@ -83,7 +82,7 @@ function useWashReach(cities: string[] | null, on: boolean) {
     return () => {
       alive = false;
     };
-  }, [on, cities?.join('|')]);
+  }, [cities?.join('|')]);
 
   return reach;
 }
@@ -130,31 +129,26 @@ function citiesLabel(cities: string[] | null): string {
 
 export function PromoStrip({
   inHeader = false,
-  admin = false,
   cities = null,
 }: {
   inHeader?: boolean;
-  /** إعلانُ المغاسل — لحساب الإدارة وحدَه الآن. */
-  admin?: boolean;
   /** مدنُ القارئ المختارة، لحساب مدى الإعلان. */
   cities?: string[] | null;
 }) {
   const [index, setIndex] = useState(0);
-  const reach = useWashReach(cities, admin);
+  const reach = useWashReach(cities);
   const shown = useCountUp(reach);
 
-  const count = admin ? SLIDES.length + 1 : SLIDES.length;
+  // شريحةٌ ثابتةٌ لا مشروطة، فلا يتبدّل العددُ تحت المؤشّر. (وكان مشروطاً
+  // بالإدارة، فحين تُحسم `false` والمؤشّرُ على موضعٍ لا شريحةَ له سقط الرسمُ
+  // كلُّه — أسقطه البناءُ مرّةً. زال الشرطُ، وبقي القصُّ حارساً.)
+  const count = SLIDES.length + 1;
 
   // **والإعلانُ أوّلُ ما يُرى** — «اريد اول اعلان يكون اعلان المغسلة». فهو
   // الموضعُ صفر، والثلاثُ القديمةُ تليه. ولذلك يُطرح واحدٌ عند قراءة `SLIDES`.
-  //
-  // **والقصُّ في الرسم لا في أثرٍ بعده.** `admin` تُحسم بعد جولتين على الشبكة،
-  // فتصير `false` والمؤشّرُ واقفٌ على موضعٍ لا شريحةَ له. وأثرٌ يُعيد الصفرَ
-  // يجري **بعد** الرسم، فالسقوطُ يقع قبله: كشفه البناءُ برسمٍ مسبقٍ أسقط
-  // الصفحةَ الرئيسة كلَّها. فالمؤشّرُ يُقصّ هنا.
   const at = index % count;
-  const isWash = admin && at === 0;
-  const slideAt = admin ? at - 1 : at;
+  const isWash = at === 0;
+  const slideAt = at - 1;
 
   useEffect(() => {
     const id = setTimeout(() => setIndex((i) => (i + 1) % count), isWash ? WASH_DWELL : DWELL);

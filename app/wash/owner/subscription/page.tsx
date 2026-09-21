@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'إدارة الاشتراك | الم
 /** ‎/wash/owner/subscription/ — الدفعُ ورفعُ الإيصال؛ يفتحه المالكُ من اللوحة ومن شاشة «تمّ التسجيل». */
 export default function WashSubscriptionPage() {
   return (
-    <WashGate>
+    <WashGate open="owner">
       <WashSubscriptionScreen />
     </WashGate>
   );

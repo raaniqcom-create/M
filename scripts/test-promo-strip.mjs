@@ -13,20 +13,20 @@ const src = readFileSync(new URL('../components/PromoStrip.tsx', import.meta.url
 const page = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
 
-ok('الإعلانُ للإدارة وحدَها — والافتراضُ إطفاء', () => {
-  assert.match(src, /admin = false/, 'الافتراضُ ليس إطفاءً — فيراه كلُّ زائر');
-  assert.match(src, /const isWash = admin && at === 0/);
-  assert.match(
-    page,
-    /admin=\{ready && role === 'admin'\}/,
-    'الصفحةُ لا تشترط الإدارة — أو لا تنتظر حسمَ الدور'
-  );
+// كان مشروطاً بالإدارة يوماً واحداً ثمّ فُتح («اجعله عام»)، وفُتح بابُه معه.
+// وشرطُه زال بالكامل: شريحةٌ ثابتةٌ لا يتبدّل عددُها تحت المؤشّر.
+ok('الإعلانُ شريحةٌ ثابتةٌ للجميع', () => {
+  assert.equal(/\badmin\b/.test(src), false, 'بقي شرطُ إدارةٍ في الشريط');
+  assert.match(src, /const isWash = at === 0/);
+  assert.match(page, /<PromoStrip inHeader cities=/);
 });
 
-// **والانتظارُ شرطٌ لا زينة.** `ready` كاذبةٌ حتى يردّ `profiles`، ولولاها
-// لَومض الإعلانُ لكلّ من يحمل جلسةً ثمّ انصرف حين يتبيّن أنّه ليس إدارة.
-ok('ولا يُرسم قبل أن يُحسم الدور', () => {
-  assert.equal(/admin=\{role === 'admin'\}/.test(page), false, 'بلا ready');
+// وإعلانٌ عامٌّ يقود إلى حارسِ إدارةٍ دعوةٌ إلى باب مغلق.
+ok('وبابُه مفتوحٌ لمن يُدعى إليه', () => {
+  const reg = readFileSync(new URL('../app/wash/register/page.tsx', import.meta.url), 'utf8');
+  assert.match(reg, /<WashGate open="all">/, 'الإعلانُ عامٌّ وصفحتُه مغلقة');
+  const href = src.match(/href="(\/wash\/[^"]*)"/)?.[1];
+  assert.equal(href, '/wash/register/', `الإعلانُ يقود إلى ${href} لا إلى صفحة التسجيل`);
 });
 
 // **والمؤشّرُ يُقصّ في الرسم.** جرّبه البناءُ فسقط: `admin` تصير false
@@ -43,7 +43,7 @@ ok('المؤشّرُ مقصوصٌ في الرسم لا في أثرٍ بعده', 
 });
 
 ok('الإعلانُ أوّلُ ما يُرى', () => {
-  assert.match(src, /const slideAt = admin \? at - 1 : at/, 'الشرائحُ القديمةُ لا تُزاح');
+  assert.match(src, /const slideAt = at - 1/, 'الشرائحُ القديمةُ لا تُزاح');
   assert.match(src, /const slide = SLIDES\[slideAt\]/);
   assert.equal(/SLIDES\[at\]/.test(src), false, 'يقرأ SLIDES بالمؤشّر الخام — فتنزاح الشرائح');
 });
