@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_ORDER } from '@/lib/products';
-import { ANBAR_CITIES } from '@/lib/cities';
+import { PLATFORM_CITIES } from '@/lib/cities';
 import { isValidIraqiMobile, phoneToEmail, displayPhone, whatsappClaimStation } from '@/lib/phone';
 import { metresBetween, normalizeName, searchKnownFuel } from '@/lib/nearbyFuel';
 import { findSimilar } from '@/lib/similar';
@@ -44,7 +44,7 @@ export function StationRegisterForm() {
   const [twin, setTwin] = useState<{ id: string; name: string; city: string } | null>(null);
 
   // الخطوة الثانية
-  const [city, setCity] = useState<string>(ANBAR_CITIES[0].name);
+  const [city, setCity] = useState<string>(PLATFORM_CITIES[0].name);
   const [address, setAddress] = useState('');
 
   // الخطوة الثالثة
@@ -155,7 +155,7 @@ export function StationRegisterForm() {
     setName(h.station.n);
     setFromKnown(true);
     setCoords({ lat: h.station.la, lng: h.station.lo });
-    const known = ANBAR_CITIES.find((c) => c.name === h.station.c);
+    const known = PLATFORM_CITIES.find((c) => c.name === h.station.c);
     if (known) setCity(known.name);
     // بالقيمة الصريحة لا من الحالة: setCity أعلاه لم يُطبَّق بعد في هذه الجولة
     void checkName(h.station.n, known ? known.name : city);
@@ -492,7 +492,7 @@ export function StationRegisterForm() {
               onChange={(e) => pickCity(e.target.value)}
               className="field"
             >
-              {ANBAR_CITIES.map((c) => (
+              {PLATFORM_CITIES.map((c) => (
                 <option key={c.name} value={c.name}>
                   {c.name}
                 </option>

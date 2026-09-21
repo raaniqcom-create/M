@@ -1,7 +1,7 @@
 import { normalizeName, searchKnownFuel } from './nearbyFuel.ts';
 import { CITY_WORDS, officialFor } from './officialStations.ts';
 import { EXTRA_STATIONS, ROAD_ADDRESSES } from './roadStationsExtra.ts';
-import { CITY_NAMES } from './cities.ts';
+import { ANBAR_CITY_NAMES } from './cities.ts';
 
 /** «الطريق لها» لصفّ الجدول — إحداثيّاتٌ من النظام لا تخمين.
  *
@@ -18,7 +18,10 @@ export const wazeUrl = (lat: number, lng: number) => `https://waze.com/ul?ll=${l
 /** بحثاً بالاسم حين لا إحداثيّات — للمواضع التي تبقى بالاسم عمداً. */
 export const wazeSearch = (q: string) => `https://waze.com/ul?q=${encodeURIComponent(q)}`;
 
-const CITY_SET: ReadonlySet<string> = new Set(CITY_NAMES);
+// **الأنبارُ وحدَها، لا مدنُ المنصّة كلُّها.** أبو غريب مفتوحةٌ للتسجيل
+// (`OUTSIDE_CITIES`) وهي على جانب بغداد من الطريق — ولو دخلت هذه المجموعةَ
+// لَدخلت محطاتُها السّتُّ ترشيحَ الجدول.
+const CITY_SET: ReadonlySet<string> = new Set(ANBAR_CITY_NAMES);
 
 /** مدينةُ مساعد الطريق مدينةُ أنبار؟ (وإلّا فهي على جانب بغداد من الطريق.) */
 export const isAnbarCity = (c: string): boolean => CITY_SET.has(c);

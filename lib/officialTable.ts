@@ -20,11 +20,12 @@
 // ليلةَ ٢٠٢٦-٠٩-٠٨ اختلط جدولان في تاريخٍ واحد لأنّ التاريخَ كان يُرجَّح بساعة
 // اللصق. والكتابُ يقول يومَه بنصّه — فيُقرأ ولا يُخمَّن. وإن لم يُقرأ **لم
 // يُخترع**: تُعرض المعاينةُ بلا تاريخٍ وزرُّ 📅 يضبطه.
-import { CITY_NAMES } from './cities.ts';
+import { ANBAR_CITY_NAMES } from './cities.ts';
 import {
   cityInText,
   lineProduct,
   matchLine,
+  type ScheduleFixes,
   readProduct,
   type PlatformStation,
   type ScheduleLine,
@@ -139,7 +140,7 @@ export function cityFromDistrict(cell: string): string | null {
   // فبقيت هنا، حيث الخانةُ خانةُ قضاءٍ لا كلامٌ حرّ.
   const known = (s: string) => {
     const k = normalizeName(s);
-    return CITY_NAMES.find((c) => normalizeName(c) === k) ?? OFFICIAL_MAP.get(k) ?? null;
+    return ANBAR_CITY_NAMES.find((c) => normalizeName(c) === k) ?? OFFICIAL_MAP.get(k) ?? null;
   };
 
   for (let i = parts.length - 1; i >= 0; i--) {
@@ -266,7 +267,11 @@ export interface OfficialTable {
  *
  *  عمودُ «نوع الوقود» يُخرج سطراً واحداً؛ وأعمدةُ المنتجات تُخرج سطراً لكلّ
  *  خانةٍ ليست شرطة. والمصبُّ يعرف سطراً لمنتجٍ واحد، فهذه هي الترجمة. */
-export function readOfficialTable(text: string, platform: PlatformStation[]): OfficialTable {
+export function readOfficialTable(
+  text: string,
+  platform: PlatformStation[],
+  fixes?: ScheduleFixes
+): OfficialTable {
   const forDate = tableDate(text);
   const source = tableSource(text);
   const lines: ScheduleLine[] = [];
@@ -313,7 +318,7 @@ export function readOfficialTable(text: string, platform: PlatformStation[]): Of
     if (!wanted.length) continue;
 
     for (const product of wanted) {
-      const m = matchLine(name, platform, product);
+      const m = matchLine(name, platform, product, fixes);
       // المدينةُ الرسميّة (officialStations.ts) تسبق عمودَ الكتاب: كتبها الكتابُ
       // «طليحة» تحت الرمادي وهي على الكيلو ١٦٠ في الرطبة.
       lines.push({ ...m, city: officialFor(name) ? m.city : (city ?? m.city) });

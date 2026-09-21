@@ -6,8 +6,10 @@
 // الأسطرُ أدناه من جدول ١٥ و١٦ أيلول كما وصل حرفاً: الاسمُ ثمّ المدينةُ ثمّ
 // بقايا الوقود الآخر في خانةٍ واحدة.
 import assert from 'node:assert/strict';
-import { officialFor } from '../lib/officialStations.ts';
-import { matchLine } from '../lib/schedule.ts';
+import { CITY_WORDS, officialFor } from '../lib/officialStations.ts';
+import { cityInText, matchLine, readManualLine } from '../lib/schedule.ts';
+import { isAnbarCity, shortAddress } from '../lib/scheduleRoute.ts';
+import { ANBAR_CITY_NAMES, CITY_NAMES, PLATFORM_CITIES } from '../lib/cities.ts';
 
 let n = 0;
 const ok = (label, fn) => {
@@ -121,6 +123,90 @@ ok('«تاج الجزيرة الخالدية» لا تُربط بـ«محطة ا
   assert.equal(matchLine('تاج الجزيرة الخالدية', kh).stationId, null);
   assert.equal(matchLine('الكوثر الخالدية', kh).stationId, null);
   assert.equal(matchLine('الخالدية الخالدية', kh).stationId, 'K');
+});
+
+// ── جدولُ صاحب المنصّة، ٢٠ أيلول ────────────────────────────────────────
+//
+// أحدَ عشرَ سطراً بصيغة «المحطة | المنطقة»، والمنطقةُ فيها المدينةُ والعنوانُ
+// معاً: «الرطبة – الكيلو ١٦٠». وهو يُملي السطرَ في البوت بالاسم المختصر الذي
+// في العمود الأوّل، فالفحصُ بالاسم المختصر لا بالاسم الرسميّ الكامل.
+console.log('جدولُ ٢٠ أيلول — الاسمُ المختصرُ يعرف مدينتَه وعنوانَه:');
+for (const [short, city, address] of [
+  ['طليحة الحكومية', 'الرطبة', 'الكيلو ١٦٠'],
+  ['طريبيل الحكومية', 'الرطبة', 'منفذ طريبيل الحدودي'],
+  ['تاج القدس', 'الفلوجة', 'الفلاحات'],
+  ['الدوحة', 'الفلوجة', 'السجر'],
+  ['التقى', 'عامرية الفلوجة', 'طريق الفلوجة'],
+  ['الكبيسي', 'الرطبة', 'مفرق عكاشات'],
+  ['بوابة الرافدين', 'الرطبة', 'منفذ طريبيل'],
+  ['الغوطة', 'الرطبة', 'الطريق السريع'],
+  ['العابر', 'الرطبة', 'الطريق السريع'],
+  ['الأيمن', 'الرطبة', 'منفذ طريبيل'],
+  ['النسور', 'الرطبة', 'الطريق السريع'],
+]) {
+  ok(`«${short}» → ${city} · ${address}`, () => {
+    const o = officialFor(short);
+    assert.ok(o, `«${short}» لم تُعرف`);
+    assert.equal(o.city, city, `مدينةُ «${short}»`);
+    assert.equal(o.address, address, `عنوانُ «${short}»`);
+    // وكما يُملى في البوت: «الاسم - المنطقة - الوقود». المنطقةُ المكتوبةُ لا
+    // تُزيح المدينةَ الرسميّة — «التقى - طريق الفلوجة» تبقى في العامرية.
+    const m = matchLine(readManualLine(`${short} - ${address} - كاز`).name, []);
+    assert.equal(m.city, city, `مدينةُ «${short}» من سطر البوت`);
+    assert.equal(shortAddress({ name: m.name }), address, `عنوانُ «${short}» في الجدول`);
+  });
+}
+ok('ثلاثُ محطاتِ المنفذ في الرطبة لا في مدينةٍ اسمُها طريبيل', () => {
+  // طريبيل منفذٌ في قضاء الرطبة، وليست مدينةً في `CITY_NAMES` — والمدنُ هي
+  // ما يشترك به الناسُ ويُرشَّح بها الإشعار.
+  for (const l of ['طريبيل الحكومية', 'بوابة الرافدين طريبيل', 'الايمن منفذ طريبيل']) {
+    assert.equal(officialFor(l)?.city, 'الرطبة', l);
+  }
+  assert.equal(cityInText('محطة مجهولة قرب منفذ طريبيل'), 'الرطبة');
+});
+ok('و«السجر» و«الفلاحات» تقولان الفلوجةَ لمحطةٍ لا نعرف اسمَها', () => {
+  assert.equal(cityInText('محطة مجهولة في السجر'), 'الفلوجة');
+  assert.equal(cityInText('محطة مجهولة في الفلاحات'), 'الفلوجة');
+});
+ok('و«العامرية» مختصرةً هي عامرية الفلوجة — ولا تُلحَق بالاسم', () => {
+  assert.equal(cityInText('العامرية'), 'عامرية الفلوجة');
+  // وهذا ما كان يكسر «التقى - العامرية - كاز»: الجزءُ الثاني لم يُعرف منطقةً
+  // فلُحق بالاسم، فصار السطرُ «التقى العامرية» بلا منطقةٍ ولا إشعار.
+  const one = readManualLine('التقى - العامرية - كاز');
+  assert.equal(one.name, 'التقى');
+  assert.equal(one.city, 'عامرية الفلوجة');
+  assert.equal(matchLine(one.name, []).city, 'عامرية الفلوجة');
+  // والاسمُ الكاملُ يبقى كما كان يُقرأ
+  assert.equal(cityInText('عامرية الفلوجة'), 'عامرية الفلوجة');
+});
+
+// ── مدينةٌ خارج الأنبار، مفتوحةٌ للتسجيل ─────────────────────────────────
+//
+// «أريد إتاحة المجال للمحطات من منطقة أبو غريب بالتسجيل» — صاحبُ المنصّة،
+// ٢٠ أيلول. وهي في بغداد، وجدولُ التوزيع أنباريّ — فالفصلُ لا بدّ منه، وهذه
+// الفحوصُ تحرسه.
+console.log('أبو غريب — تُسجَّل ولا تُطابَق:');
+ok('في قوائم الاختيار، لا في مدن الأنبار', () => {
+  assert.ok(CITY_NAMES.includes('أبو غريب'));
+  assert.ok(PLATFORM_CITIES.some((c) => c.name === 'أبو غريب'));
+  assert.ok(!ANBAR_CITY_NAMES.includes('أبو غريب'));
+  assert.equal(isAnbarCity('أبو غريب'), false);
+  // ومدنُ الأنبار كما كانت — لم تُفقد واحدة
+  for (const c of ANBAR_CITY_NAMES) assert.ok(isAnbarCity(c), c);
+});
+ok('ومحطاتُها السّتُّ لا تدخل مرشَّحي الجدول', () => {
+  for (const q of ['جوهرة العدنان', 'محطة تاج الهدى', 'محطة وقود السلاميات']) {
+    const m = matchLine(q, []);
+    assert.equal(m.stationId, null, q);
+    assert.ok(m.score < 55, `«${q}» بلغت ${m.score}`);
+  }
+  assert.equal(cityInText('محطة في أبو غريب'), null);
+});
+ok('و«ابو» ليست كلمةَ مدينة — «نفط ابو عمر» في الرمادي تبقى كاملة', () => {
+  assert.ok(!CITY_WORDS.has('ابو'));
+  const m = matchLine('نفط ابو عمر', []);
+  assert.equal(m.city, 'الرمادي');
+  assert.equal(m.name, 'نفط ابو عمر');
 });
 
 console.log(`\n${n} فحصاً مرّت.`);
