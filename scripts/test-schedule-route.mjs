@@ -101,13 +101,27 @@ ok('و«الكرابلة الحكومية» كذلك', () => {
   const m = matchLine('الكرابلة الحكومية', []);
   assert.equal(routeFor({ name: m.name, city: m.city }), null);
 });
-ok('و«أسوار القائم» لا تأخذ إحداثيّةَ «أسوار المدينة» في الرمادي', () => {
-  const m = matchLine('اسوار القائم', []);
-  assert.equal(m.city, 'القائم');
-  assert.equal(m.name, 'محطة اسوار القائم');
-  assert.equal(routeFor({ name: m.name, city: m.city }), null);
-  // و«أسوار المدينة» تبقى لصاحبتها في الرمادي
-  assert.equal(matchLine('اسوار المدينة', []).city, 'الرمادي');
+ok('وأسوارٌ اثنتان: كلٌّ في مدينتها وعلى إحداثيّتها', () => {
+  // أملاهما صاحبُ المنصّة بإحداثيّتيهما (٢١ أيلول ٢٠٢٦).
+  const q = matchLine('اسوار القائم', []);
+  assert.equal(q.city, 'القائم');
+  assert.equal(q.name, 'محطة اسوار القائم');
+  const qr = routeFor({ name: q.name, city: q.city });
+  assert.ok(qr && Math.abs(qr.lat - 34.3789) < 0.01 && Math.abs(qr.lng - 41.09219) < 0.01, 'طريقُ أسوار القائم');
+
+  const r = matchLine('اسوار المدينة', []);
+  assert.equal(r.city, 'الرمادي');
+  const rr = routeFor({ name: r.name, city: r.city });
+  assert.ok(rr && Math.abs(rr.lat - 33.436) < 0.01 && Math.abs(rr.lng - 43.214) < 0.01, 'طريقُ أسوار المدينة');
+
+  // ولا تتبادلان: بينهما مئتان وخمسون كيلومتراً
+  assert.ok(Math.abs(qr.lat - rr.lat) > 0.5);
+});
+ok('و«وادي جحلان» بالجيم كما يكتبها — والمسحُ بالحاء', () => {
+  const m = matchLine('وادي جحلان', []);
+  assert.equal(m.city, 'حديثة');
+  assert.ok(routeFor({ name: m.name, city: m.city }), 'بلا طريق');
+  assert.equal(matchLine('وادي حجلان', []).name, m.name, 'والإملاءان محطةٌ واحدة');
 });
 ok('ونزعُ المدينة يبقى نافعاً حيث لا التباس', () => {
   // «الحق الرمادي»: بعد نزع المدينة «الحق»، ومحطتُها في الرمادي نفسِها.
