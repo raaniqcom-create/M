@@ -47,14 +47,40 @@ const QUERY = `
   order by s.city, s.name
 `;
 
-const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
-  method: 'POST',
-  headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ query: QUERY }),
-});
-const text = await r.text();
-if (!r.ok) {
-  const why = `تعذّر الاستعلام — HTTP ${r.status}\n${text.slice(0, 900)}\n`;
+// ── وطلباتُ المغاسل المعلَّقة ──────────────────────────────────────────────
+//
+// فُتحت صفحةُ تسجيل المغاسل للعامّة (٢١ أيلول)، فصارت الطلباتُ تصل من الناس.
+// وبوتُ «محطة الغسل» لم يُضبط مفتاحُه بعد، فالسؤالُ الذي يُجاب هنا: **هل
+// وصل الطلبُ فعلاً إلى القاعدة؟** — لا ظنّاً بل عدّاً.
+//
+// **والهاتفُ مقنَّعٌ عمداً.** هذا الملفُّ يُدفع فرعاً، والفروعُ لها تاريخٌ
+// يبقى. وصاحبُ المنصّة يقرأ الرقمَ كاملاً في لوحته حيث موضعُه — لا هنا.
+const WASHES = `
+  select w.name, w.city, w.status,
+         right(w.phone, 4) as tail,
+         to_char(w.created_at at time zone 'Asia/Baghdad', 'MM-DD HH24:MI') as at
+    from car_washes w
+   order by w.created_at desc
+   limit 40
+`;
+
+async function ask(query) {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+  const body = await res.text();
+  if (!res.ok) throw new Error(`HTTP ${res.status}\n${body.slice(0, 900)}`);
+  return JSON.parse(body);
+}
+
+let rows;
+let washes;
+try {
+  [rows, washes] = await Promise.all([ask(QUERY), ask(WASHES)]);
+} catch (e) {
+  const why = `تعذّر الاستعلام — ${e instanceof Error ? e.message : String(e)}\n`;
   console.error(why);
   // ويُكتب مع الناتج: السقوطُ بلا سببٍ مقروءٍ أسوأُ من السقوط.
   const out = process.argv[2];
@@ -64,10 +90,13 @@ if (!r.ok) {
   }
   process.exit(1);
 }
-const rows = JSON.parse(text);
+
+const pending = washes.filter((w) => w.status === 'pending').length;
 const body =
   `المحطاتُ المعتمدة: ${rows.length}\n` +
   rows.map((s) => `${s.name} | ${s.city} | ${s.available}`).join('\n') +
+  `\n\n— المغاسل: ${washes.length} (منها ${pending} تنتظر الاعتماد) —\n` +
+  washes.map((w) => `${w.at} | ${w.status} | ${w.name} | ${w.city} | …${w.tail}`).join('\n') +
   '\n';
 console.log(body);
 
