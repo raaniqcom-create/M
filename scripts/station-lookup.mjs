@@ -154,9 +154,17 @@ const body =
   rows.map((s) => `${s.name} | ${s.city} | ${s.available}`).join('\n') +
   `\n\n— المغاسل: ${washes.length} (منها ${pending} تنتظر الاعتماد) —\n` +
   washes.map((w) => `${w.at} | ${w.status} | ${w.name} | ${w.city} | …${w.tail}`).join('\n') +
-  `\n\n— بوت الغسل: ${bot[0]?.users ?? 0} مستخدماً` +
-  (bot[0]?.last ? ` · آخرُ لمسة ${bot[0].last}` : ' · لم يلمسه أحدٌ بعد') +
-  ' —\n\n— ماذا فعل كلُّ مسجّل —\n' +
+  `\n\n— بوت الغسل: ${bot.length} مستخدماً —\n` +
+  (bot.length
+    ? bot
+        .map(
+          (u) =>
+            `${u.telegram_id} | ${u.name} | مغسلة: ${u.wash} | هاتف …${u.tail}` +
+            ` | حجوزات ${u.bookings} | أوّل ${u.first} · آخر ${u.last}`
+        )
+        .join('\n')
+    : 'لم يلمسه أحدٌ بعد') +
+  '\n\n— ماذا فعل كلُّ مسجّل —\n' +
   detail
     .map(
       (d) =>
