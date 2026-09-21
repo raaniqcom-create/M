@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { CITY_WORDS, officialFor } from '../lib/officialStations.ts';
 import { cityInText, matchLine, readManualLine } from '../lib/schedule.ts';
-import { isAnbarCity, shortAddress } from '../lib/scheduleRoute.ts';
+import { isAnbarCity, routeFor, shortAddress } from '../lib/scheduleRoute.ts';
 import { ANBAR_CITY_NAMES, CITY_NAMES, PLATFORM_CITIES } from '../lib/cities.ts';
 
 let n = 0;
@@ -224,6 +224,30 @@ ok('ومحطةٌ مسجّلةٌ خارج الأنبار لا يُربط بها �
     matchLine('محطة المسرات', [{ id: 'X', name: 'محطة المسرات', lat: null, lng: null, city: null }]).stationId,
     'X'
   );
+});
+
+// ── خمسٌ اعتمدها صاحبُ المنصّة بمدنها، ٢١ أيلول ٢٠٢٦ ────────────────────
+//
+// ثلاثٌ كنّ صحيحاتٍ أصلاً، واثنتان صُحّحتا: «الحازم» لم تكن في قائمةٍ
+// فتخرج بلا منطقة، و«الدمام» كانت في الحبانية.
+console.log('ما اعتمده صاحبُ المنصّة — الاسمُ ومدينتُه:');
+for (const [name, city] of [
+  ['الحازم', 'القائم'],
+  ['وادي حجلان', 'حديثة'],
+  ['الدمام', 'الخالدية'],
+  ['اسوار القائم', 'القائم'],
+  ['اسوار المدينة', 'الرمادي'],
+]) {
+  ok(`«${name}» → ${city}`, () => {
+    assert.equal(matchLine(name, []).city, city);
+  });
+}
+ok('ودبّوسُ الدمام لا يتحرّك — المنطقةُ وحدَها تُصحَّح', () => {
+  // نقطتُها مسحيّةٌ صحيحة؛ والحبانيةُ ناحيةٌ والخالديةُ قضاؤها، والمسحُ يقرأ
+  // أقربَ مركزٍ لا الحدودَ الإداريّة.
+  const m = matchLine('الدمام', []);
+  const r = routeFor({ name: m.name, city: m.city });
+  assert.ok(r && Math.abs(r.lat - 33.36713) < 0.001 && Math.abs(r.lng - 43.55268) < 0.001);
 });
 
 console.log(`\n${n} فحصاً مرّت.`);
