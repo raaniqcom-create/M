@@ -33,8 +33,11 @@ if (!TOKEN || !REF) {
 // استعلامٌ ثابتٌ لا يقبل مُدخَلاً — انظر التعليقَ أعلاه.
 const QUERY = `
   select s.name, s.city,
+         -- والتحويلُ إلى نصّ لازم: عمود product نوعٌ مُعدَّد (fuel_product)،
+         -- وstring_agg لا تقبله — تردّ «function string_agg(fuel_product,
+         -- unknown) does not exist» فتسقط الدفعةُ كلُّها.
          coalesce(
-           string_agg(p.product, ',' order by p.product) filter (where p.is_available),
+           string_agg(p.product::text, ',' order by p.product) filter (where p.is_available),
            ''
          ) as available
   from stations s
@@ -51,11 +54,32 @@ const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/quer
 });
 const text = await r.text();
 if (!r.ok) {
-  console.error(`HTTP ${r.status}: ${text.slice(0, 600)}`);
+  const why = `تعذّر الاستعلام — HTTP ${r.status}\n${text.slice(0, 900)}\n`;
+  console.error(why);
+  // ويُكتب مع الناتج: السقوطُ بلا سببٍ مقروءٍ أسوأُ من السقوط.
+  const out = process.argv[2];
+  if (out) {
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(out, why);
+  }
   process.exit(1);
 }
 const rows = JSON.parse(text);
-console.log(`المحطاتُ المعتمدة: ${rows.length}`);
-console.log('---8<--- BEGIN ---8<---');
-for (const s of rows) console.log(`${s.name} | ${s.city} | ${s.available}`);
-console.log('---8<--- END ---8<---');
+const body =
+  `المحطاتُ المعتمدة: ${rows.length}\n` +
+  rows.map((s) => `${s.name} | ${s.city} | ${s.available}`).join('\n') +
+  '\n';
+console.log(body);
+
+// ── والنتيجةُ تُكتب ملفّاً، لا تُترك في السجلّ وحدَه ──────────────────────
+//
+// سجلُّ Actions يُنزَّل من تخزينٍ خارجيّ (`*.blob.core.windows.net`) محجوبٍ
+// عن بيئة العمل. فالتشغيلُ ينجح ولا يُقرأ ناتجُه — وهو عطلٌ صامت.
+//
+// فيُكتب ملفّاً يدفعه سيرُ العمل إلى فرعٍ خاصّ، ويُقرأ بـ`git` — وهو يعمل.
+const out = process.argv[2];
+if (out) {
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(out, body);
+  console.log(`وكُتب في ${out}`);
+}
