@@ -52,6 +52,7 @@ import { AdminStats } from '@/components/AdminStats';
 import { readFailure } from '@/lib/fn';
 import { AdminHealth } from '@/components/AdminHealth';
 import { MaintenanceSwitch } from '@/components/MaintenanceSwitch';
+import { RationSwitch } from '@/components/RationSwitch';
 import { StationAnnouncePanel } from '@/components/StationAnnouncePanel';
 import { UnregisteredAdmin } from '@/components/UnregisteredAdmin';
 import { PlatformNotice } from '@/components/PlatformNotice';
@@ -507,6 +508,9 @@ export default function AdminPage() {
         <div className="mt-4">
           <AdminHealth />
           <MaintenanceSwitch />
+          {/* قرارُ المحافظة تحت مفاتيح المنصّة: كلاهما رايةٌ تُقلب فتتبدّل
+              الواجهةُ للناس كلِّهم، وكلاهما يمرّ بنشرٍ لا بلمسة. */}
+          <RationSwitch />
         </div>
       )}
 

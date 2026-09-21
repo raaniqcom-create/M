@@ -3,7 +3,6 @@
 import { StaleBanner } from '@/components/StaleBanner';
 import { StoryStrip } from '@/components/StoryStrip';
 import { PlateTurnStrip } from '@/components/PlateTurnStrip';
-import { RATION } from '@/lib/ration';
 import { STATUS_RECHECK } from '@/lib/status';
 import { readFailure, withDeadline } from '@/lib/fn';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -759,8 +758,10 @@ export default function HomePage() {
         )}
 
         {/* الفرديُّ والزوجيّ — سطرٌ يفتح /dori، لا بطاقةٌ في وسط الصفحة:
-            «وجودُه في وسط الصفحة شكّك الجميعَ بعدم وجود وقود». يختفي بإطفاء RATION.active. */}
-        {RATION.active && stations && view === 'list' && <PlateTurnStrip />}
+            «وجودُه في وسط الصفحة شكّك الجميعَ بعدم وجود وقود». والرايةُ تُقرأ
+            في `PlateTurnStrip` نفسِه (مفتاحُ لوحة الإدارة ← النظام)، فلا تُكرَّر
+            هنا: شرطانِ لشيءٍ واحدٍ يفترقان يوماً. */}
+        {stations && view === 'list' && <PlateTurnStrip />}
 
         <TripAsk stations={stations} />
 

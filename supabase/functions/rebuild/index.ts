@@ -102,12 +102,16 @@ Deno.serve(async (req) => {
       message?: string;
       hours?: number;
       notice?: { title?: string; body?: string; until?: string; seconds?: number } | null;
+      /** الفرديُّ والزوجيّ — قرارُ المحافظة. يُعمل به ويُلغى ثمّ يعود، فمفتاحُه
+       *  في لوحة الإدارة لا رايةً في الشِّفرة تنتظر مبرمجاً. */
+      ration?: boolean;
     };
 
     const setsMaintenance = typeof body.maintenance === 'boolean';
     const setsNotice = body.notice !== undefined;
+    const setsRation = typeof body.ration === 'boolean';
 
-    if (setsMaintenance || setsNotice) {
+    if (setsMaintenance || setsNotice || setsRation) {
       if (!isAdmin) return json({ error: 'غير مصرّح' }, 403);
 
       const PATH = 'public/status.json';
@@ -146,6 +150,12 @@ Deno.serve(async (req) => {
       // و`until` تُحسب هنا لا في المتصفّح: ساعةُ الهاتف قد تكون مضبوطةً خطأً،
       // وهي التي تُطفئ الصيانةَ وحدَها إن تعذّر إطفاؤها بيد.
       const hours = Math.min(Math.max(body.hours ?? 2, 1), 24);
+
+      // **والحقلُ الرابعُ يُحمل كالثلاثة.** التحذيرُ المكتوبُ فوق — «كتابةُ
+      // أحدِهما من الصفر تمحو الآخر صامتةً» — يسري عليه حرفاً: لولا هذا
+      // السطرُ لأطفأ أوّلُ إعلانِ صيانةٍ قرارَ الفرديّ والزوجيّ معه، ولا أحدَ
+      // يربط بين الأمرين.
+      const ration = setsRation ? body.ration === true : prev.ration === true;
       const status = {
         maintenance: setsMaintenance ? body.maintenance : prev.maintenance === true,
         until: setsMaintenance
@@ -166,6 +176,7 @@ Deno.serve(async (req) => {
               }
             : null
           : (prev.notice ?? null),
+        ration,
       };
       const sha = got.sha;
 
@@ -178,13 +189,17 @@ Deno.serve(async (req) => {
           'User-Agent': 'muhta-rebuild',
         },
         body: JSON.stringify({
-          message: setsNotice
-            ? body.notice
-              ? 'إنذار: تحديثٌ قادم'
-              : 'إنذار: رفع'
-            : body.maintenance
-              ? 'صيانة: إيقاف مؤقّت'
-              : 'صيانة: عودة',
+          message: setsRation
+            ? body.ration
+              ? 'الفرديّ والزوجيّ: تشغيل'
+              : 'الفرديّ والزوجيّ: إيقاف'
+            : setsNotice
+              ? body.notice
+                ? 'إنذار: تحديثٌ قادم'
+                : 'إنذار: رفع'
+              : body.maintenance
+                ? 'صيانة: إيقاف مؤقّت'
+                : 'صيانة: عودة',
           content: encodeBase64(new TextEncoder().encode(JSON.stringify(status, null, 2) + NEWLINE)),
           sha,
         }),
@@ -192,7 +207,7 @@ Deno.serve(async (req) => {
       if (!put.ok) return json({ error: `GitHub ${put.status}: ${await put.text()}` }, 502);
 
       // الإيداعُ نفسُه يُطلق النشر، فلا حاجةَ إلى repository_dispatch.
-      return json({ ok: true, until: status.until, notice: status.notice });
+      return json({ ok: true, until: status.until, notice: status.notice, ration: status.ration });
     }
 
     const res = await fetch(`https://api.github.com/repos/${REPO}/dispatches`, {

@@ -3,6 +3,7 @@
 import { wazeSearch } from '@/lib/scheduleRoute';
 import { CANS, outletsFor, type CanOutlet } from '@/lib/cans';
 import { useAlertChoice } from '@/lib/alerts';
+import { useRation } from '@/lib/useRation';
 import { MapPinIcon } from './icons';
 
 // ويز وحدَه يهدي في العراق — بحثاً بالاسم، فالمنافذُ ليست في المنصّة.
@@ -13,6 +14,7 @@ const wazeTo = (name: string, city: string) => wazeSearch(`${name} ${city}`);
  *  جملةُ «تأكّد قبل أن تتوجّه» لأنّ أكثرَ القائمة «بحسب المعلومات المتوفّرة». */
 export function CansScreen() {
   const { choice } = useAlertChoice();
+  const ration = useRation();
   const { mine, rest } = outletsFor(choice?.cities);
 
   return (
@@ -70,9 +72,13 @@ export function CansScreen() {
         {CANS.caveat}
       </p>
 
-      <a href="/dori" className="btn-ghost w-full">
-        وسيّارتك؟ اعرف دورك في الفرديّ والزوجيّ
-      </a>
+      {/* وكان هذا الرابطُ بلا رايةٍ أصلاً: لو أُطفئ القرارُ لبقي هنا يدعو
+          إلى صفحةٍ تقول «انتهى العمل». فصار يتبع المفتاحَ كالبقيّة. */}
+      {ration === true && (
+        <a href="/dori" className="btn-ghost w-full">
+          وسيّارتك؟ اعرف دورك في الفرديّ والزوجيّ
+        </a>
+      )}
     </div>
   );
 }

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { baghdadDate } from '@/lib/board';
-import { PARITY_LABEL, RATION, dayParity, shortDate, turnFor } from '@/lib/ration';
+import { PARITY_LABEL, dayParity, shortDate, turnFor } from '@/lib/ration';
+import { useRation } from '@/lib/useRation';
 import { CarIcon } from './icons';
 
 /** سطرُ «دوري» في الرئيسية — سطرٌ واحد يفتح /dori، لا بطاقةٌ في وسط الصفحة.
@@ -12,6 +13,7 @@ import { CarIcon } from './icons';
  *  سطراً بارتفاع زرّ: من كتب لوحتَه يرى دورَه اليوم، ومن لم يكتبها يُدعى —
  *  والبطاقةُ كاملةً في /dori. */
 export function PlateTurnStrip() {
+  const ration = useRation();
   const [digit, setDigit] = useState<number | null>(null);
   useEffect(() => {
     try {
@@ -22,7 +24,9 @@ export function PlateTurnStrip() {
     }
   }, []);
 
-  if (!RATION.active) return null;
+  // `!== true` لا `=== false`: «لم يُعرف بعد» يُخفي كالإطفاء، فلا يومض
+  // السطرُ ثمّ ينصرف.
+  if (ration !== true) return null;
   const today = baghdadDate();
   const turn = digit === null ? null : turnFor(String(digit), today);
 

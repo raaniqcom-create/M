@@ -52,12 +52,15 @@ const file = JSON.parse(
 );
 assert.deepEqual(
   Object.keys(file).sort(),
-  ['maintenance', 'message', 'notice', 'until'],
-  'مفاتيحُ status.json أربعةٌ بالضبط — يُحرَّر بالهاتف تحت ضغط'
+  ['maintenance', 'message', 'notice', 'ration', 'until'],
+  'مفاتيحُ status.json خمسةٌ بالضبط — يُحرَّر بالهاتف تحت ضغط'
 );
 assert.equal(typeof file.maintenance, 'boolean');
 assert.equal(typeof file.until, 'string');
 assert.equal(typeof file.message, 'string');
+// `ration` — الفرديُّ والزوجيّ، مفتاحُه في لوحة الإدارة ← النظام. وشكلُه
+// يُفحص هنا كالبقيّة؛ وقراءتُه ودمجُه في scripts/test-ration-switch.mjs.
+assert.equal(typeof file.ration, 'boolean');
 
 // ــ الإنذارُ السابق للصيانة ــــــــــــــــــــــــــــــــــــــــــــــ
 //

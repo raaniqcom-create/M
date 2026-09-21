@@ -14,7 +14,7 @@ import {
 import { useSession } from '@/lib/useSession';
 import { useNativeApp } from '@/lib/useNativeApp';
 import { shareApp } from '@/lib/shareApp';
-import { RATION } from '@/lib/ration';
+import { useRation } from '@/lib/useRation';
 import { CANS } from '@/lib/cans';
 import { WASH } from '@/lib/wash';
 import {
@@ -52,6 +52,7 @@ type Icon = ComponentType<{ className?: string }>;
  *  Icons come from the app's own set. The emoji that were here read as a
  *  different product — and broke the rule written at the top of icons.tsx. */
 export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) {
+  const ration = useRation();
   const [open, setOpen] = useState(false);
   const [tone, setToneState] = useState<Tone>('2');
   const [muted, setMutedState] = useState(false);
@@ -190,11 +191,13 @@ export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) 
                   «القائمةُ الجانبية تحتاج إلى إعادة تنظيم، خاصّةً المميّزات
                   الجديدة» — صاحبُ المنصّة. الفرديُّ والزوجيّ ومنعُ العبوات قراران
                   مؤقّتان يسأل عنهما الناسُ الآن، فقسمُهما أوّلُ القائمة، ويختفي
-                  كلٌّ منهما بإطفاء رايته (RATION.active / CANS.active). */}
-              {(RATION.active || CANS.active) && (
+                  كلٌّ منهما بإطفاء رايته — الفرديُّ من لوحة الإدارة ← النظام،
+                  والعبواتُ بـ`CANS.active`. وإن أُطفئ الاثنان اختفى العنوانُ
+                  معهما، فلا يبقى «قرارات التوزيع» فوق فراغ. */}
+              {(ration === true || CANS.active) && (
                 <>
                   <Label>قرارات التوزيع</Label>
-                  {RATION.active && (
+                  {ration === true && (
                     <Item
                       href="/dori"
                       icon={CarIcon}

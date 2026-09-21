@@ -7,6 +7,7 @@ import { callFn } from '@/lib/fn';
 import { ageLabel, isFresh, isOpenNow } from '@/lib/hours';
 import { PRODUCT_LABELS } from '@/lib/products';
 import { PLATFORM_NOTICES, announceBody } from '@/lib/announceTemplates';
+import { useRation } from '@/lib/useRation';
 import { CheckIcon, SpinnerIcon, XIcon } from './icons';
 import type { Station } from '@/types/database';
 
@@ -36,6 +37,7 @@ const FN = process.env.NEXT_PUBLIC_SUPABASE_URL + '/functions/v1';
  *  not; Google issues one or it does not. A check that merely confirmed a
  *  secret was present would have passed on every day the platform was down. */
 export function AdminHealth() {
+  const ration = useRation();
   const [report, setReport] = useState<Report | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -349,9 +351,10 @@ export function AdminHealth() {
           الإرسال لا بعده.
         </p>
 
-        {/* جاهزٌ بضغطة: نصٌّ كُتب بعناية وعُرض قبل أن يُرسل. */}
+        {/* جاهزٌ بضغطة: نصٌّ كُتب بعناية وعُرض قبل أن يُرسل. وقالبٌ معلَّقٌ
+            بقرارٍ مُلغًى لا يُعرض — انظر `needsRation`. */}
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {PLATFORM_NOTICES.map((n) => (
+          {PLATFORM_NOTICES.filter((n) => !n.needsRation || ration === true).map((n) => (
             <button
               key={n.id}
               type="button"

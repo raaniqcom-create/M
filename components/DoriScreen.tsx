@@ -6,7 +6,7 @@ import { useAlertChoice } from '@/lib/alerts';
 import { SpinnerIcon } from './icons';
 import { SiteFooter } from './SiteFooter';
 import { loadCachedStations, loadStations } from '@/lib/stations';
-import { RATION } from '@/lib/ration';
+import { useRation } from '@/lib/useRation';
 import type { StationWithStatus } from '@/types/database';
 
 /** صفحةُ «دوري» تحمل المحطاتِ بنفسها — الرئيسيةُ تحملها والبطاقةُ هناك تأخذها
@@ -17,6 +17,7 @@ export function DoriScreen() {
   const [stations, setStations] = useState<StationWithStatus[] | null>(null);
   const [err, setErr] = useState(false);
   const { choice } = useAlertChoice();
+  const ration = useRation();
   // «الحقوقُ غيرُ ظاهرةٍ عند الدخول، وعند كتابة الرقم تظهر» — صاحبُ المنصّة.
   const [hasPlate, setHasPlate] = useState(false);
 
@@ -32,7 +33,18 @@ export function DoriScreen() {
     };
   }, []);
 
-  if (!RATION.active) {
+  // والرابطُ يُشارَك ويبقى في الرسائل بعد إلغاء القرار، فالصفحةُ تُفتح
+  // ويجب أن تقول ما حدث لا أن تعرض دوراً باطلاً. و`null` تنتظر ولا تقرّر:
+  // إعلانُ انتهاء القرار قبل قراءة المفتاح كذبٌ في نصف ثانية.
+  if (ration === null) {
+    return (
+      <div className="flex justify-center py-10">
+        <SpinnerIcon className="h-6 w-6 text-brand" />
+      </div>
+    );
+  }
+
+  if (!ration) {
     return (
       <div className="card p-6 text-center">
         <p className="text-sm font-bold text-slate-700">انتهى العملُ بنظام الفرديّ والزوجيّ.</p>

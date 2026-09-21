@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { baghdadDate } from '@/lib/board';
 import { RATION, dayParity, PARITY_LABEL, shortDate, turnFor } from '@/lib/ration';
+import { useRation } from '@/lib/useRation';
 
 /** سطرُ الفرديّ والزوجيّ فوق الجدول — **لمن كتب لوحتَه فقط**.
  *
@@ -10,6 +11,7 @@ import { RATION, dayParity, PARITY_LABEL, shortDate, turnFor } from '@/lib/ratio
  *  السيّارة، وباقي الأمور تبقى كما هي» — صاحبُ المنصّة. فمن لم يكتب لوحتَه
  *  لا يرى شيئاً هنا، ومن كتبها يقرأ فوق جدول اليوم المعروض: أهو دورُه فيه. */
 export function PlateTurnBadge({ day, dark = false }: { day: string; dark?: boolean }) {
+  const ration = useRation();
   const [digit, setDigit] = useState<number | null>(null);
 
   useEffect(() => {
@@ -21,7 +23,7 @@ export function PlateTurnBadge({ day, dark = false }: { day: string; dark?: bool
     }
   }, []);
 
-  if (!RATION.active || digit === null || day < RATION.from) return null;
+  if (ration !== true || digit === null || day < RATION.from) return null;
   const turn = turnFor(String(digit), day);
   if (!turn) return null;
 
