@@ -27,6 +27,27 @@ const write = async (text) => {
   if (out) (await import('node:fs')).writeFileSync(out, text);
 };
 
+// ── وأوّلاً: أَمضبوطةٌ أسرارُ الدالّة أصلاً؟ ───────────────────────────────
+//
+// ردّ الربطُ «404 Not Found» من تيليجرام، و«السرُّ غيرُ مضبوط» من الدالّة.
+// و٤٠٤ على `/bot<TOKEN>/setWebhook` معناها أنّ التوكنَ باطل — ولو كان فارغاً
+// لصار المسارُ `/botundefined/` وردَّ ٤٠٤ نفسَها. فالفرضيّةُ: السرّانِ لم
+// يصلا الدالّةَ إطلاقاً، وكلُّ ما بُني على «السرُّ لا يطابق» كان في غير محلّه.
+//
+// وواجهةُ الإدارة تُعدّد أسماءَ أسرارِ المشروع (لا قيمَها) — فالسؤالُ يُحسم.
+const secretsRes = await fetch(`https://api.supabase.com/v1/projects/${REF}/secrets`, {
+  headers: { Authorization: `Bearer ${TOKEN}` },
+});
+let names = `تعذّر تعدادُ الأسرار — HTTP ${secretsRes.status}`;
+if (secretsRes.ok) {
+  const list = await secretsRes.json();
+  const all = list.map((k) => k.name);
+  const want = ['WASH_TELEGRAM_BOT_TOKEN', 'WASH_TELEGRAM_WEBHOOK_SECRET'];
+  names =
+    `أسرارُ المشروع (${all.length}): ${all.join(', ')}\n` +
+    want.map((w) => `  ${all.includes(w) ? '✓' : '✗ غائب'} ${w}`).join('\n');
+}
+
 // والرمزُ يُمرَّر كما هو: الدالّةُ تفحصه عند مصدره (تسأل به واجهةَ الإدارة
 // عن هذا المشروع بعينه). ولا يُقرأ مفتاحُ الخدمة — الرمزُ هنا غيرُ مخوَّلٍ
 // لقراءة مفاتيح المشروع، تردّ الواجهةُ 403.
@@ -49,5 +70,5 @@ try {
 } catch {
   /* يُطبع خاماً */
 }
-await write(`HTTP ${res.status}\n${pretty}`);
+await write(`${names}\n\n── الربط ──\nHTTP ${res.status}\n${pretty}`);
 if (!res.ok) process.exit(1);
