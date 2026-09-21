@@ -107,11 +107,29 @@ export function WashRegisterForm() {
   const chosenPlan = cfg?.plans.find((p) => p.code === (plan || cfg.plans[0]?.code));
   const [agree, setAgree] = useState(false);
 
+  /** أرخصُ باقةٍ معروضة — هي ما يعني «الاشتراك» لمن لم يختر بعد.
+   *
+   *  و`plans[0]` لا تكفي: ترتيبُها `sort` من اللوحة، وقد يُقدَّم عليها ما هو
+   *  أغلى. فشريطٌ يقول «٦٠٬٠٠٠» وفي الصفحة نفسِها باقةٌ بـ٤٠ يُنفّر بلا سبب. */
+  const cheapest = cfg?.plans.length
+    ? cfg.plans.reduce((a, b) => (b.price_iqd < a.price_iqd ? b : a))
+    : null;
+
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  /** من إعلان «سجّل مغسلتك في {المدينة}»: المدينةُ محدّدةٌ مسبقاً، وfree = مدينةٌ دون ألف مشترك. */
+  /** من إعلان «سجّل مغسلتك في {المدينة}»: المدينةُ محدّدةٌ مسبقاً، و`free` =
+   *  مدينةٌ دون حدّ `PAID_REACH` في `WashDirectory` (مئةُ مشتركٍ اليوم). */
   const [promo, setPromo] = useState<'free' | 'paid' | null>(null);
+
+  // بعد `promo` لا قبلها: تُقرأ منها، والإعلانُ عنها بـ`const` لا يُرفع.
+  /** ما يُدفع أوّلَ شهرٍ إن خالف السعرَ المعلَن — وإلّا لا سطرَ زائد. */
+  const firstMonth =
+    promo === 'free' && (cfg?.trial_days ?? 0) > 0
+      ? `أوّل ${cfg!.trial_days} يوماً مجّاناً — مدينتك ضمن عرض الانطلاق`
+      : (cfg?.promo_first_month ?? 0) > 0
+        ? `عرض الإطلاق: أوّل شهر ${iqd(cfg!.promo_first_month)}`
+        : null;
 
   // تصديرٌ ساكن: الاستعلامُ يُقرأ في أثرٍ لا أثناء الرسم.
   useEffect(() => {
@@ -455,6 +473,37 @@ export function WashRegisterForm() {
       }}
       className="card space-y-5 p-5"
     >
+      {/* ── السعرُ من أوّل شاشة ───────────────────────────────────────────
+        *
+        * «كي لا يسجل و يتفاجئ بالاسعار» — صاحبُ المنصّة. وكانت الباقاتُ في
+        * الخطوة الرابعة من أربع: يكتب اسمَه وهاتفَه وموقعَه ودوامَه وخدماتِه
+        * كلَّها، ثمّ يرى الرقمَ أوّلَ مرّة. فمن انصرف عنده انصرف وقد أعطى
+        * بياناته، ومن أتمّ أتمّ وهو يشعر أنّه سِيق.
+        *
+        * فالرقمُ هنا، فوق الخطوة الأولى، يراه قبل أن يكتب حرفاً.
+        *
+        * **ويُقرأ من `wash_plans` لا يُكتب هنا.** رقمٌ مكتوبٌ في مكوّنٍ يفترق
+        * عن الذي يُحصَّل يومَ تُعدَّل الباقةُ من اللوحة — وهو التفاجؤُ نفسُه
+        * الذي وُضع الشريطُ لمنعه، مقلوباً. والعرضُ إن وُجد يُقال معه: شريطٌ
+        * يقول «٢٠٬٠٠٠» وأوّلُ شهرٍ مجّانيٌّ يبخس المنصّةَ حقَّها.
+        */}
+      {cheapest && (
+        <div className="-mt-1 flex items-center justify-between gap-2 rounded-xl border border-brand-100 bg-brand-50 px-3 py-2.5">
+          <span className="text-[11.5px] font-bold text-brand-900">الاشتراك الحالي</span>
+          <span className="flex items-baseline gap-1 text-brand-800">
+            <b className="text-[17px] font-black tabular-nums leading-none">
+              {cheapest.price_iqd.toLocaleString('en-US')}
+            </b>
+            <small className="text-[11px] font-bold">دينار / شهر</small>
+          </span>
+        </div>
+      )}
+      {cheapest && firstMonth && (
+        <p className="-mt-3 rounded-lg bg-amber-50 px-3 py-1.5 text-center text-[11px] font-bold text-amber-800">
+          {firstMonth}
+        </p>
+      )}
+
       <div>
         <div className="flex items-center justify-center gap-2">
           {STEPS.map((s, i) => (

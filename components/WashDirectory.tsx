@@ -45,6 +45,13 @@ const FIRST = 6;
 const norm = (s: string) => s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652]/g, '').toLowerCase();
 
 /** الرئيسيةُ /wash/: رأسٌ، بحثٌ ومرشّحات، بانرات، بطاقاتُ المغاسل، عروضُ اليوم، ودعوةُ أصحاب المغاسل. */
+/** الحدُّ الذي فوقه تصير المدينةُ سوقاً مدفوعاً — ودونه تُدعى بالمجّان.
+ *
+ *  رقمٌ واحدٌ مسمّى لا مبعثرٌ في شرط: يُقرأ في الإعلان وفي `?promo=` التي
+ *  يحملها الرابطُ إلى نموذج التسجيل، فافتراقُهما يَعِد بالمجّان ويطلب
+ *  الاشتراك. */
+const PAID_REACH = 100;
+
 export function WashDirectory() {
   const [rows, setRows] = useState<WashPublic[] | null>(null);
   const [services, setServices] = useState<Svc[]>([]);
@@ -213,9 +220,14 @@ export function WashDirectory() {
   const visible = showAll ? shown : shown.slice(0, FIRST);
 
   const banners = ads.filter((a) => a.kind === 'banner' && (!f.city || !a.city || a.city === f.city));
-  // إعلانُ المنصّة الأوّل: «سجّل مغسلتك» بعدد مشتركي مدينة الزائر — مدفوعٌ فوق ألف، ومجّانيٌّ لفترةٍ دونها.
+  // إعلانُ المنصّة الأوّل: «سجّل مغسلتك» بعدد مشتركي مدينة الزائر — مدفوعٌ فوق
+  // الحدّ، ومجّانيٌّ لفترةٍ دونه.
   // ponytail: بلا صفٍّ في القاعدة؛ يُنقل إلى wash_ads حين يلزم تعديلُ النصّ بلا نشر.
-  const paid = (reach ?? 0) >= 1000;
+  //
+  // **والحدُّ مئةٌ لا ألف** (بقرار صاحب المنصّة، ٢١ أيلول). والألفُ كان يُبقي
+  // أكثرَ مدن الأنبار في خانة «مجّاناً لفترة محدودة» — وهي مدنٌ فيها مغاسلُ
+  // تعمل وزبائنُ ينتظرون. فمئةُ مشتركٍ في مدينةٍ سوقٌ يستحقّ اشتراكاً.
+  const paid = (reach ?? 0) >= PAID_REACH;
   const promo: WashAd | null = promoCity && reach != null ? {
     id: 'promo', kind: 'banner', sponsored: false, priority: 101, city: promoCity, image_url: null, wash_id: null, offer_id: null, starts_at: null, ends_at: null,
     title: `سجّل مغسلتك في ${promoCity}`,
