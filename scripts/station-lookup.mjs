@@ -71,6 +71,29 @@ const WASHES = `
 // في `wash_bot_users` — فوجودُ صفٍّ **برهانٌ** أنّ الرسالةَ عبرت الطريقَ كلَّه:
 // تيليجرام ← الدالّة ← السرُّ طابق ← القاعدة. وصفرٌ يعني أنّ الطريق مقطوعٌ
 // في مكانٍ ما، أو أنّ أحداً لم يجرّب بعد.
+// ── وماذا فعل كلُّ مسجِّل؟ ─────────────────────────────────────────────────
+//
+// «هل دفع؟ هل ظهرت له الصفحة؟ هل رفع شيئاً؟ كيف أعرف هذه الأمور؟» — صاحبُ
+// المنصّة. واللوحةُ تعرض الطلبَ ولا تعرض أثرَه: أخدماتٌ أضافها أم ترك
+// النموذجَ عند آخر خطوة؟ أدفَع أم لا؟
+//
+// فتُقرأ الآثارُ من جداولها: `wash_services` ما كتبه، و`wash_payments` ما
+// سُجّل له، و`image_url` صورتُه، و`paid_until` إلى متى اشتراكُه.
+const DETAIL = `
+  select w.name,
+         w.status,
+         w.plan,
+         coalesce(w.paid_until::text, '—')                            as paid_until,
+         case when w.image_url is null then 'لا' else 'نعم' end       as image,
+         (select count(*) from wash_services s where s.wash_id = w.id) as services,
+         (select count(*) from wash_payments p where p.wash_id = w.id) as payments,
+         (select coalesce(sum(p.amount_iqd), 0) from wash_payments p where p.wash_id = w.id) as paid_iqd,
+         to_char(w.created_at at time zone 'Asia/Baghdad', 'MM-DD HH24:MI') as at
+    from car_washes w
+   order by w.created_at desc
+   limit 40
+`;
+
 const BOT = `
   select count(*)::int as users,
          max(to_char(last_seen at time zone 'Asia/Baghdad', 'MM-DD HH24:MI')) as last
@@ -91,8 +114,9 @@ async function ask(query) {
 let rows;
 let washes;
 let bot;
+let detail;
 try {
-  [rows, washes, bot] = await Promise.all([ask(QUERY), ask(WASHES), ask(BOT)]);
+  [rows, washes, bot, detail] = await Promise.all([ask(QUERY), ask(WASHES), ask(BOT), ask(DETAIL)]);
 } catch (e) {
   const why = `تعذّر الاستعلام — ${e instanceof Error ? e.message : String(e)}\n`;
   console.error(why);
@@ -113,7 +137,15 @@ const body =
   washes.map((w) => `${w.at} | ${w.status} | ${w.name} | ${w.city} | …${w.tail}`).join('\n') +
   `\n\n— بوت الغسل: ${bot[0]?.users ?? 0} مستخدماً` +
   (bot[0]?.last ? ` · آخرُ لمسة ${bot[0].last}` : ' · لم يلمسه أحدٌ بعد') +
-  ' —\n';
+  ' —\n\n— ماذا فعل كلُّ مسجّل —\n' +
+  detail
+    .map(
+      (d) =>
+        `${d.at} | ${d.name} | ${d.status} | باقة ${d.plan} | خدمات ${d.services} | صورة ${d.image}` +
+        ` | دفعات ${d.payments} (${d.paid_iqd}) | مدفوع حتى ${d.paid_until}`
+    )
+    .join('\n') +
+  '\n';
 console.log(body);
 
 // ── والنتيجةُ تُكتب ملفّاً، لا تُترك في السجلّ وحدَه ──────────────────────
