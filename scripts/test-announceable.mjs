@@ -7,12 +7,12 @@
 import assert from 'node:assert/strict';
 import { isAnnounceable } from '../lib/products.ts';
 
-const today = new Date();
-const iso = (days) => {
-  const d = new Date(today);
-  d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+// بتقويم بغداد لا بساعة الجهاز — والوعدُ مكتوبٌ ببغداد، والحارسُ يقيسه بها.
+// وكان هذا المولّدُ يبني اليومَ من المنطقة المحلّيّة، فعلى خادمٍ بـUTC يصير
+// «متوقّعٌ اليوم» وعدَ أمسِ ببغداد ويسقط الفحصُ ثلاثَ ساعاتٍ كلَّ ليلة.
+// (نصُّ `day` في test-list-tier.mjs، وقد سبقنا إليه بعد وقوعها هناك.)
+const iso = (days) =>
+  new Date(Date.now() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Baghdad' });
 
 const cases = [
   ['متوفر', { is_available: true }, true],

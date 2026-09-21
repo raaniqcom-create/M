@@ -98,11 +98,17 @@ export function expectedLabel(isoDate: string): string {
  *
  *  ولونُها معها: الكهرمانُ يعني «يوشك»، والفائتُ يعني «قيل ولم يقع» — وهو
  *  معنى الرمادي في هذا التطبيق، وبه يُعرض الخبرُ المسحوب. */
-export function isExpectedLate(isoDate: string | null | undefined): boolean {
+export function isExpectedLate(isoDate: string | null | undefined, now = Date.now()): boolean {
   if (!isoDate) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return new Date(`${isoDate}T00:00:00`).getTime() < today.getTime();
+  // **ببغداد لا بساعة الجهاز.** كانت `new Date()` مع `setHours(0,0,0,0)` تأخذ
+  // منتصفَ ليل **المنطقة المحلّيّة**، والوعدُ مكتوبٌ بتقويم بغداد. فبينهما
+  // ثلاثُ ساعاتٍ يختلف فيها اليوم: من منتصف ليل بغداد إلى منتصف ليل UTC،
+  // يُقرأ وعدُ **أمسِ** على أنّه اليومَ فيبقى في طبقة «متوقّع» ليلةً كاملة.
+  // ويقع على كلّ جهازٍ ساعتُه خارج بغداد، وعلى الخادم دائماً.
+  //
+  // وقارنةُ النصّين تكفي: كلاهما "YYYY-MM-DD"، وترتيبُها المعجميُّ ترتيبُها
+  // الزمنيّ — فلا تُبنى `Date` من نصٍّ بلا منطقةٍ ثمّ يُظنّ أنّها بغداد.
+  return isoDate < baghdadDay(now);
 }
 
 /** «متوقع غداً ٦:٠٠ صباحاً» — جملةُ الوعد كاملةً، في موضعٍ واحد.

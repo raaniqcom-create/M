@@ -44,7 +44,6 @@ const STATUS: Record<CarWash['status'], { label: string; cls: string }> = {
   rejected: { label: 'مرفوضة', cls: 'bg-slate-100 text-slate-500' },
   suspended: { label: 'موقوفة', cls: 'bg-red-50 text-traffic-red' },
 };
-const ORDER: Record<CarWash['status'], number> = { approved: 0, suspended: 1, rejected: 2, pending: 3 };
 
 const DAY = 86_400_000;
 
@@ -149,6 +148,101 @@ const fmtDay = (d: string) => dateLine(d, { day: 'numeric', month: 'long', year:
 const fmtAt = (iso: string) => `${dateLine(iso, { weekday: 'short', day: 'numeric', month: 'numeric' })} ${at12(iso)}`;
 
 /** «ينتهي خلال 3 أيام» / «منتهٍ» — أو لا شيء حين الوقتُ بعيد. */
+/** ماذا تنتظر هذه المغسلة **الآن** — سطرٌ واحدٌ يُقرأ قبل كلّ شيء.
+ *
+ *  ── لماذا وُجد هذا ───────────────────────────────────────────────────────
+ *
+ *  «لوحة التحكم سيئة، جميع المحطات في مكان واحد والإيصالات بهذه الصيغة،
+ *  الفكرة خطأ. أريد كلَّ محطة يكون وضعها مستقلّاً وعليها تنبيهٌ ماذا تنتظر»
+ *  — صاحبُ المنصّة.
+ *
+ *  وكانت اللوحةُ مقسومةً **بالعمل لا بالمغسلة**: قسمٌ للطلبات الجديدة، وقسمٌ
+ *  للإيصالات، وقسمٌ لكلّ المغاسل. فالمغسلةُ الواحدةُ مبعثرةٌ في ثلاثة أقسام،
+ *  ومن أراد أن يعرف حالها جمعها من ثلاثة مواضع. و«غسل الايمان» — أوّلُ
+ *  مشتركٍ يرفع إيصالاً — ظهر اسمُه في موضعين ولم يقل أحدُهما ما ينتظره.
+ *
+ *  فصار لكلّ مغسلةٍ بطاقةٌ واحدةٌ تحمل كلَّ شيء، وعلى رأسها هذا السطر.
+ *
+ *  ── والترتيبُ هو الرسالة ────────────────────────────────────────────────
+ *
+ *  `rank` يرفع ما ينتظر فعلاً إلى الأعلى: إيصالٌ لم يُدقَّق أوّلاً (مالٌ
+ *  حُوّل وصاحبُه ينتظر)، ثمّ طلبٌ جديد، ثمّ اشتراكٌ انتهى. وما لا ينتظر شيئاً
+ *  يسقط إلى الذيل. فأوّلُ ما تقع عليه العينُ هو أوّلُ ما يجب فعلُه. */
+export interface Waiting {
+  label: string;
+  hint?: string;
+  cls: string;
+  rank: number;
+}
+
+function waitingFor(
+  w: CarWash,
+  claim: Claim | undefined,
+  now = Date.now()
+): Waiting {
+  const days = w.paid_until ? Math.ceil((Date.parse(w.paid_until) + DAY - now) / DAY) : null;
+
+  // إيصالٌ مرفوعٌ لم يُدقَّق: مالٌ يقول صاحبُه إنّه حوّله، وهو ينتظر جوابك.
+  // ويسبق «بانتظار الاعتماد» لأنّ المغسلةَ الجديدةَ قد تحمل الاثنين معاً.
+  if (claim) {
+    return {
+      label: 'ينتظر تدقيق الإيصال',
+      hint: `${iqd(claim.amount_iqd)} · ${METHOD_LABELS[claim.method ?? ''] ?? 'بلا طريقة'}`,
+      cls: 'bg-red-50 text-traffic-red border-red-200',
+      rank: 0,
+    };
+  }
+  if (w.status === 'pending') {
+    return {
+      label: 'طلبٌ جديد ينتظر الاعتماد',
+      hint: 'راجعِ البيانات ثمّ فعّلها أو ارفضها',
+      cls: 'bg-amber-50 text-amber-900 border-amber-200',
+      rank: 1,
+    };
+  }
+  if (w.status === 'suspended') {
+    return { label: 'موقوفة — لا تظهر للناس', cls: 'bg-red-50 text-traffic-red border-red-200', rank: 2 };
+  }
+  if (w.status === 'rejected') {
+    return { label: 'مرفوضة', cls: 'bg-slate-100 text-slate-500 border-slate-200', rank: 9 };
+  }
+  // معتمدةٌ — فالسؤالُ صار عن اشتراكها.
+  if (days === null) {
+    return {
+      label: 'معتمدةٌ بلا اشتراك',
+      hint: 'سجّل دفعةً أو امنحها تجربة',
+      cls: 'bg-amber-50 text-amber-900 border-amber-200',
+      rank: 3,
+    };
+  }
+  if (days <= 0) {
+    return {
+      label: `اشتراكُها منتهٍ منذ ${Math.abs(days)} يوماً`,
+      hint: 'تظهر للناس ولا تُحصَّل',
+      cls: 'bg-red-50 text-traffic-red border-red-200',
+      rank: 4,
+    };
+  }
+  if (days <= 7) {
+    return {
+      label: `ينتهي اشتراكُها خلال ${days} ${days === 1 ? 'يوم' : 'أيّام'}`,
+      hint: 'ذكّرها قبل أن ينقطع',
+      cls: 'bg-amber-50 text-amber-900 border-amber-200',
+      rank: 5,
+    };
+  }
+  // ونقصُ الصورة تنبيهٌ خفيفٌ لا إنذار: الصفحةُ تعمل بدونها.
+  if (!w.image_url) {
+    return {
+      label: 'تعمل — وبلا صورة',
+      hint: 'صفحتُها أضعفُ بلا صورةٍ لواجهتها',
+      cls: 'bg-slate-50 text-slate-600 border-slate-200',
+      rank: 7,
+    };
+  }
+  return { label: 'لا شيءَ ينتظرك', cls: 'bg-brand-50 text-brand-700 border-brand-100', rank: 8 };
+}
+
 function paidBadge(paid: string | null): { text: string; cls: string } | null {
   if (!paid) return null;
   const days = Math.round((Date.parse(paid) - Date.parse(bgdDate())) / DAY);
@@ -286,10 +380,14 @@ export function WashAdmin() {
     );
   }
 
-  const pending = rows.filter((w) => w.status === 'pending');
-  const rest = rows
-    .filter((w) => w.status !== 'pending')
-    .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name, 'ar'));
+  // **بطاقةٌ لكلّ مغسلة، لا قسمٌ لكلّ عمل.** كانت اللوحةُ ثلاثةَ أقسام —
+  // الطلباتُ الجديدة، والإيصالات، وكلُّ المغاسل — فالمغسلةُ الواحدةُ مبعثرةٌ
+  // فيها، ومن أراد حالَها جمعها من ثلاثة مواضع. وصار لكلٍّ بطاقةٌ تحمل كلَّ
+  // شيء، ويعلوها سطرٌ يقول ما تنتظره.
+  const cards = rows
+    .map((w) => ({ w, claim: claims.find((c) => c.wash_id === w.id), wait: waitingFor(w, claims.find((c) => c.wash_id === w.id)) }))
+    .sort((a, b) => a.wait.rank - b.wait.rank || a.w.name.localeCompare(b.w.name, 'ar'));
+  const acting = cards.filter((c) => c.wait.rank <= 5).length;
 
   return (
     <div className="space-y-4">
@@ -343,247 +441,239 @@ export function WashAdmin() {
       )}
 
       <section className="card p-5">
-        <h2 className="text-sm font-bold">طلبات جديدة ({pending.length})</h2>
-        {pending.length === 0 && <p className="mt-2 text-sm text-slate-400">لا طلباتَ معلّقة</p>}
-        <div className="mt-2 space-y-3">
-          {pending.map((w) => (
-            <article key={w.id} className="rounded-xl border border-slate-200 p-3">
-              <h3 className="text-base font-bold">{w.name}</h3>
-              <p className="mt-0.5 text-sm text-slate-500">
-                {w.city} — {w.address}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-400">
-                {hoursLabel(w)} · {w.bays} {w.bays === 1 ? 'خطّ' : 'خطوط'} · {fmtAt(w.created_at)}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-                <a href={`tel:${w.phone}`} className="inline-flex min-h-[40px] items-center gap-1.5 text-brand">
-                  <PhoneIcon className="h-4 w-4" />
-                  <span dir="ltr">{displayPhone(w.phone)}</span>
-                </a>
-                <a href={waSignup(w, cfg)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[40px] items-center gap-1.5 text-brand">
-                  <WhatsappIcon className="h-4 w-4" />
-                  واتساب الاشتراك
-                </a>
-                <a href={`/wash/detail/?id=${w.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[40px] items-center gap-1.5 text-brand">
-                  <EyeIcon className="h-4 w-4" />
-                  معاينة
-                </a>
-              </div>
-              <p className="text-[10.5px] text-slate-400">
-                المعاينةُ تفتح بعد الاعتماد فقط · طلب الباقة: <b>{planName(cfg, w.plan)}</b>{w.owner_name ? ` · ${w.owner_name}` : ''}
-              </p>
-
-              {paying === w.id ? (
-                <PaymentForm wash={w} cfg={cfg} paidBefore={!!payments[w.id]?.length} claim={claims.find((c) => c.wash_id === w.id)} onDone={() => { setPaying(null); void load(); }} onCancel={() => setPaying(null)} />
-              ) : (
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <button type="button" disabled={busy === w.id} onClick={() => setPaying(w.id)} className="btn-primary text-xs">
-                    <CheckIcon className="h-4 w-4" />
-                    تسجيل دفعة وتفعيل
-                  </button>
-                  {cfg && cfg.trial_days > 0 ? (
-                    <button type="button" disabled={busy === w.id} onClick={() => trial(w)} className="btn-ghost text-xs">
-                      تجربة {cfg.trial_days} أيّام
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                </div>
-              )}
-              {rejecting === w.id ? (
-                <div className="mt-2">
-                  <label htmlFor={`why-${w.id}`} className="label text-xs">سبب الرفض</label>
-                  <textarea id={`why-${w.id}`} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="field py-2 text-sm" />
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button type="button" disabled={busy === w.id} onClick={() => reject(w)} className="btn border border-traffic-red bg-white text-xs text-traffic-red">
-                      <XIcon className="h-4 w-4" />
-                      تأكيد الرفض
-                    </button>
-                    <button type="button" onClick={() => setRejecting(null)} className="btn-ghost text-xs">
-                      تراجع
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button type="button" onClick={() => { setRejecting(w.id); setReason(''); }} className="mt-2 w-full text-xs font-bold text-traffic-red">
-                  رفض
-                </button>
-              )}
-            </article>
-          ))}
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-bold">المغاسل ({cards.length})</h2>
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${acting ? 'bg-red-50 text-traffic-red' : 'bg-brand-50 text-brand-700'}`}>
+            {acting ? `${acting} تنتظر منك` : 'لا شيءَ ينتظرك'}
+          </span>
         </div>
-      </section>
+        <p className="mt-1 text-[11px] text-slate-400">
+          كلُّ مغسلةٍ بطاقةٌ مستقلّة، وعلى رأسها ما تنتظره. والأعلى أوّلُ ما يجب فعلُه.
+        </p>
+        {cards.length === 0 && <p className="mt-3 text-sm text-slate-400">لا مغاسلَ بعد</p>}
 
-      <section className="card p-5">
-        <h2 className="text-sm font-bold">إيصالات بانتظار التدقيق ({claims.length})</h2>
-        {claims.length === 0 && <p className="mt-2 text-sm text-slate-400">لا إيصالاتَ معلّقة</p>}
-        <div className="mt-2 space-y-3">
-          {claims.map((c) => {
-            const w = rows.find((x) => x.id === c.wash_id);
-            const act = claimOpen?.id === c.id ? claimOpen.act : null;
-            return (
-              <article key={c.id} className="rounded-xl border border-slate-200 p-3">
-                <h3 className="text-base font-bold">{w?.name ?? '—'}</h3>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {planName(cfg, c.plan)} · {iqd(c.amount_iqd)} · {METHOD_LABELS[c.method ?? ''] ?? '—'} · {fmtAt(c.created_at)}
-                </p>
-                {c.receipt_path && receipts[c.receipt_path] ? (
-                  <a href={receipts[c.receipt_path]} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block">
-                    <img src={receipts[c.receipt_path]} alt="إيصال الدفع" className="h-24 rounded-lg object-cover" />
-                  </a>
-                ) : c.receipt_path ? (
-                  <p className="mt-1 text-[11px] text-slate-400">تعذّر جلب الإيصال — حدّث الصفحة</p>
-                ) : (
-                  <p className="mt-1 text-[11px] text-slate-400">بلا إيصال</p>
-                )}
-                {act === 'pay' && w ? (
-                  <PaymentForm wash={w} cfg={cfg} paidBefore={!!payments[w.id]?.length} claim={c} onDone={() => { setClaimOpen(null); void load(); }} onCancel={() => setClaimOpen(null)} />
-                ) : act === 'reject' ? (
-                  <div className="mt-2">
-                    <label htmlFor={`cwhy-${c.id}`} className="label text-xs">سبب الرفض — يظهر لصاحب المغسلة</label>
-                    <textarea id={`cwhy-${c.id}`} value={claimReason} onChange={(e) => setClaimReason(e.target.value)} rows={2} maxLength={200} className="field py-2 text-sm" />
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      <button type="button" disabled={busy === c.id} onClick={() => rejectClaim(c)} className="btn border border-traffic-red bg-white text-xs text-traffic-red">
-                        <XIcon className="h-4 w-4" />
-                        تأكيد الرفض
-                      </button>
-                      <button type="button" onClick={() => setClaimOpen(null)} className="btn-ghost text-xs">
-                        تراجع
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button type="button" disabled={!w || busy === c.id} onClick={() => setClaimOpen({ id: c.id, act: 'pay' })} className="btn-primary text-xs">
-                      <CheckIcon className="h-4 w-4" />
-                      تفعيل
-                    </button>
-                    <button type="button" onClick={() => { setClaimOpen({ id: c.id, act: 'reject' }); setClaimReason(''); }} className="btn-ghost text-xs text-traffic-red">
-                      رفض
-                    </button>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="card p-5">
-        <h2 className="text-sm font-bold">كلّ المغاسل ({rest.length})</h2>
-        {rest.length === 0 && <p className="mt-2 text-sm text-slate-400">لا مغاسلَ بعد</p>}
-        <ul className="mt-2">
-          {rest.map((w) => {
-            const badge = paidBadge(w.paid_until);
+        <div className="mt-3 space-y-3">
+          {cards.map(({ w, claim, wait }) => {
             const list = bookings[w.id];
             const paused = !!w.bookings_paused_until && Date.parse(w.bookings_paused_until) > Date.now();
+            const badge = paidBadge(w.paid_until);
+            const claimAct = claim && claimOpen?.id === claim.id ? claimOpen.act : null;
             return (
-              <li key={w.id} className="border-b border-slate-100 py-3 last:border-0">
-                <div className="flex items-center gap-2">
+              <article key={w.id} className={`rounded-2xl border p-3 ${wait.rank <= 5 ? 'border-slate-300' : 'border-slate-200'}`}>
+                {/* ── الرأس: مَن هي، وحالتُها ───────────────────────────── */}
+                <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-bold text-slate-800">{w.name}</p>
-                    <p className="truncate text-[11px] text-slate-500">
-                      {w.city} · {planName(cfg, w.plan)}
+                    <h3 className="truncate text-[15px] font-extrabold text-slate-800">{w.name}</h3>
+                    <p className="truncate text-[11.5px] text-slate-500">
+                      {w.city}{w.area ? ` — ${w.area}` : ''} · {planName(cfg, w.plan)}
+                      {w.owner_name ? ` · ${w.owner_name}` : ''}
                     </p>
                   </div>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS[w.status].cls}`}>
                     {STATUS[w.status].label}
                   </span>
                 </div>
-                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                  {w.paid_until ? `مدفوع حتى ${fmtDay(w.paid_until)}` : '—'}
-                  {badge && <span className={`rounded-full px-2 py-px font-bold ${badge.cls}`}>{badge.text}</span>}
-                </p>
-                {w.admin_note && <p className="mt-1 text-[11px] text-amber-800">ملاحظة: {w.admin_note}</p>}
-                <a href={whatsappLink(w.phone, w.name)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-brand">
-                  <WhatsappIcon className="h-4 w-4" />
-                  <span dir="ltr">{displayPhone(w.phone)}</span>
-                </a>
-                {paying === w.id && (
-                  <PaymentForm wash={w} cfg={cfg} paidBefore={!!payments[w.id]?.length} claim={claims.find((c) => c.wash_id === w.id)} onDone={() => { setPaying(null); void load(); }} onCancel={() => setPaying(null)} />
-                )}
-                {!!payments[w.id]?.length && (
-                  <p className="mt-1 text-[10.5px] text-slate-400">
-                    آخر دفعة: {iqd(payments[w.id][0].amount_iqd)} · {payments[w.id][0].days} يوماً · {fmtDay(payments[w.id][0].created_at)}
-                    {payments[w.id].length > 1 ? ` · (${payments[w.id].length} دفعات)` : ''}
-                  </p>
-                )}
-                <div className="mt-1.5 grid grid-cols-3 gap-1">
-                  <button type="button" disabled={busy === w.id} onClick={() => setPaying(paying === w.id ? null : w.id)} className="min-h-[40px] rounded-lg bg-brand-50 text-[11px] font-bold text-brand-800 disabled:opacity-50">
-                    تسجيل دفعة
-                  </button>
-                  {w.status === 'approved' ? (
-                    <button type="button" disabled={busy === w.id} onClick={() => set(w, 'suspended', null, null)} className="min-h-[40px] rounded-lg bg-red-50 text-[11px] font-bold text-traffic-red disabled:opacity-50">
-                      إيقاف
-                    </button>
-                  ) : (
-                    <button type="button" disabled={busy === w.id} onClick={() => set(w, 'approved', null, null)} className="min-h-[40px] rounded-lg bg-brand-50 text-[11px] font-bold text-brand-800 disabled:opacity-50">
-                      إعادة تفعيل
-                    </button>
-                  )}
-                  <button type="button" onClick={() => toggleBookings(w.id)} aria-expanded={open === w.id} className="min-h-[40px] rounded-lg bg-slate-100 text-[11px] font-bold text-slate-700">
-                    حجوزات
-                  </button>
+
+                {/* ── وما تنتظره: أبرزُ سطرٍ في البطاقة ─────────────────── */}
+                <div className={`mt-2 rounded-xl border px-3 py-2 ${wait.cls}`}>
+                  <p className="text-[12.5px] font-extrabold leading-tight">{wait.label}</p>
+                  {wait.hint && <p className="mt-0.5 text-[11px] font-semibold opacity-80">{wait.hint}</p>}
                 </div>
-                <div className="mt-1.5 grid grid-cols-2 gap-1">
-                  <button
-                    type="button"
-                    disabled={busy === w.id}
-                    onClick={() => togglePause(w, paused)}
-                    className={`min-h-[40px] rounded-lg text-[11px] font-bold disabled:opacity-50 ${paused ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'}`}
-                  >
-                    {paused ? 'استئناف الحجوزات' : 'إيقاف الحجوزات'}
-                  </button>
-                  {/* التمييزُ (featured) من الباقة — فالتبديلُ السريع هو تبديلُ الباقة نفسِها. */}
-                  <select
-                    value={w.plan}
-                    disabled={busy === w.id}
-                    onChange={(e) => {
-                      // تفاؤليّاً كي لا يرتدّ الاختيار حتى يعود load()؛ وهو يصحّحه عند الخطأ.
-                      const plan = e.target.value;
-                      setRows((rs) => rs && rs.map((x) => (x.id === w.id ? { ...x, plan } : x)));
-                      void set(w, w.status, plan, null);
-                    }}
-                    aria-label="الباقة"
-                    className="field min-h-[40px] py-1 text-[11px] font-bold"
-                  >
-                    {(cfg?.plans ?? []).map((p) => (
-                      <option key={p.code} value={p.code}>{p.name}</option>
-                    ))}
-                    {!cfg?.plans.some((p) => p.code === 'free') && <option value="free">مجّانيّة</option>}
-                    {cfg && !cfg.plans.some((p) => p.code === w.plan) && w.plan !== 'free' && <option value={w.plan}>{w.plan}</option>}
-                  </select>
-                </div>
-                {/* الدخولُ على لوحة المغسلة بصفة الإدارة — لمتابعة الوضع كما يراه صاحبُها. */}
-                <a href={`/wash/owner/?id=${w.id}`} className="mt-1.5 flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-700">
-                  <ShieldIcon className="h-4 w-4 shrink-0" />
-                  لوحة المغسلة (بصفة الإدارة)
-                </a>
-                {open === w.id && (
-                  <div className="mt-2 rounded-xl bg-slate-50 p-2 text-[11px]">
-                    {!list ? (
-                      <SpinnerIcon className="mx-auto h-4 w-4 text-brand" />
-                    ) : list.length === 0 ? (
-                      <p className="text-center text-slate-400">لا حجوزاتَ بعد</p>
+
+                {/* ── الإيصالُ حيث المغسلة، لا في قائمةٍ منفصلة ─────────── */}
+                {claim && (
+                  <div className="mt-2 rounded-xl bg-slate-50 p-2.5">
+                    <p className="text-[11px] font-bold text-slate-600">
+                      إيصالٌ مرفوع · {iqd(claim.amount_iqd)} · {METHOD_LABELS[claim.method ?? ''] ?? '—'} · {fmtAt(claim.created_at)}
+                    </p>
+                    {claim.receipt_path && receipts[claim.receipt_path] ? (
+                      <a href={receipts[claim.receipt_path]} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block">
+                        <img src={receipts[claim.receipt_path]} alt="إيصال الدفع" className="h-28 rounded-lg object-cover" />
+                      </a>
+                    ) : claim.receipt_path ? (
+                      <p className="mt-1 text-[11px] text-slate-400">تعذّر جلب الإيصال — حدّث الصفحة</p>
                     ) : (
-                      <ul className="space-y-1.5">
-                        {list.map((b) => (
-                          <li key={b.id} className="flex flex-wrap items-center gap-x-2 border-b border-slate-200 pb-1.5 last:border-0 last:pb-0">
-                            <span className="font-bold text-slate-700">{fmtAt(b.starts_at)}</span>
-                            <span>{b.name}</span>
-                            {b.phone && <span dir="ltr" className="text-slate-500">{displayPhone(b.phone)}</span>}
-                            <span className="text-slate-500">{b.service_name}</span>
-                            <span className="ms-auto font-semibold text-slate-600">{BOOKING_LABELS[b.status]}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <p className="mt-1 text-[11px] text-amber-800">اختار «الدفع لاحقاً» — بلا إيصال</p>
+                    )}
+                    {/* **والصورةُ تُفتح قبل التفعيل.** رُفع مرّةً صورةُ سيّارةٍ
+                        مكانَ الإيصال، ولا يُكشف ذلك إلّا بالنظر. */}
+                    <p className="mt-1 text-[10.5px] text-slate-400">افتح الصورةَ وتأكّد أنّها إيصالُ تحويلٍ فعلاً قبل التفعيل.</p>
+
+                    {claimAct === 'pay' ? (
+                      <PaymentForm wash={w} cfg={cfg} paidBefore={!!payments[w.id]?.length} claim={claim} onDone={() => { setClaimOpen(null); void load(); }} onCancel={() => setClaimOpen(null)} />
+                    ) : claimAct === 'reject' ? (
+                      <div className="mt-2">
+                        <label htmlFor={`cwhy-${claim.id}`} className="label text-xs">سبب الرفض — يظهر لصاحب المغسلة</label>
+                        <textarea id={`cwhy-${claim.id}`} value={claimReason} onChange={(e) => setClaimReason(e.target.value)} rows={2} maxLength={200} className="field py-2 text-sm" />
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          <button type="button" disabled={busy === claim.id} onClick={() => rejectClaim(claim)} className="btn border border-traffic-red bg-white text-xs text-traffic-red">
+                            <XIcon className="h-4 w-4" />
+                            تأكيد الرفض
+                          </button>
+                          <button type="button" onClick={() => setClaimOpen(null)} className="btn-ghost text-xs">تراجع</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <button type="button" disabled={busy === claim.id} onClick={() => setClaimOpen({ id: claim.id, act: 'pay' })} className="btn-primary text-xs">
+                          <CheckIcon className="h-4 w-4" />
+                          صحيحٌ — فعّلها
+                        </button>
+                        <button type="button" onClick={() => { setClaimOpen({ id: claim.id, act: 'reject' }); setClaimReason(''); }} className="btn-ghost text-xs text-traffic-red">
+                          رفضُ الإيصال
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}
-              </li>
+
+                {/* ── التواصلُ والمعاينة ───────────────────────────────── */}
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 text-xs font-semibold">
+                  <a href={`tel:${w.phone}`} className="inline-flex min-h-[38px] items-center gap-1.5 text-brand">
+                    <PhoneIcon className="h-4 w-4" />
+                    <span dir="ltr">{displayPhone(w.phone)}</span>
+                  </a>
+                  <a href={w.status === 'pending' ? waSignup(w, cfg) : whatsappLink(w.phone, w.name)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[38px] items-center gap-1.5 text-brand">
+                    <WhatsappIcon className="h-4 w-4" />
+                    واتساب
+                  </a>
+                  {w.status === 'approved' && (
+                    <a href={`/wash/detail/?id=${w.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[38px] items-center gap-1.5 text-brand">
+                      <EyeIcon className="h-4 w-4" />
+                      معاينة
+                    </a>
+                  )}
+                </div>
+
+                <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                  {hoursLabel(w)} · {w.bays} {w.bays === 1 ? 'خطّ' : 'خطوط'} · سُجّلت {fmtAt(w.created_at)}
+                </p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                  {w.paid_until ? `مدفوعٌ حتى ${fmtDay(w.paid_until)}` : 'بلا اشتراك'}
+                  {badge && <span className={`rounded-full px-2 py-px font-bold ${badge.cls}`}>{badge.text}</span>}
+                  {!!payments[w.id]?.length && (
+                    <span className="text-slate-400">
+                      · آخرُ دفعة {iqd(payments[w.id][0].amount_iqd)} ({payments[w.id][0].days} يوماً)
+                    </span>
+                  )}
+                </p>
+                {w.admin_note && <p className="mt-1 text-[11px] text-amber-800">ملاحظة: {w.admin_note}</p>}
+
+                {/* ── الأفعال ──────────────────────────────────────────── */}
+                {paying === w.id ? (
+                  <PaymentForm wash={w} cfg={cfg} paidBefore={!!payments[w.id]?.length} claim={claim} onDone={() => { setPaying(null); void load(); }} onCancel={() => setPaying(null)} />
+                ) : rejecting === w.id ? (
+                  <div className="mt-2">
+                    <label htmlFor={`why-${w.id}`} className="label text-xs">سبب الرفض</label>
+                    <textarea id={`why-${w.id}`} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="field py-2 text-sm" />
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <button type="button" disabled={busy === w.id} onClick={() => reject(w)} className="btn border border-traffic-red bg-white text-xs text-traffic-red">
+                        <XIcon className="h-4 w-4" />
+                        تأكيد الرفض
+                      </button>
+                      <button type="button" onClick={() => setRejecting(null)} className="btn-ghost text-xs">تراجع</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <button type="button" disabled={busy === w.id} onClick={() => setPaying(w.id)} className="btn-primary text-xs">
+                        <CheckIcon className="h-4 w-4" />
+                        تسجيل دفعة وتفعيل
+                      </button>
+                      {w.status === 'pending' && cfg && cfg.trial_days > 0 ? (
+                        <button type="button" disabled={busy === w.id} onClick={() => trial(w)} className="btn-ghost text-xs">
+                          تجربة {cfg.trial_days} أيّام
+                        </button>
+                      ) : w.status === 'approved' ? (
+                        <button type="button" disabled={busy === w.id} onClick={() => set(w, 'suspended', null, null)} className="btn-ghost text-xs text-traffic-red">
+                          إيقاف
+                        </button>
+                      ) : (
+                        <button type="button" disabled={busy === w.id} onClick={() => set(w, 'approved', null, null)} className="btn-ghost text-xs">
+                          إعادة تفعيل
+                        </button>
+                      )}
+                    </div>
+                    {w.status === 'pending' && (
+                      <button type="button" onClick={() => { setRejecting(w.id); setReason(''); }} className="mt-1.5 w-full text-xs font-bold text-traffic-red">
+                        رفضُ الطلب
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {/* ── وما يُفتح عند الحاجة، كي لا تطول البطاقة ─────────── */}
+                <button
+                  type="button"
+                  onClick={() => toggleBookings(w.id)}
+                  aria-expanded={open === w.id}
+                  className="mt-2 w-full text-[11px] font-bold text-slate-500"
+                >
+                  {open === w.id ? 'إخفاء التفاصيل' : 'الحجوزات والباقة وإعدادات أخرى'}
+                </button>
+
+                {open === w.id && (
+                  <div className="mt-2 space-y-2">
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        disabled={busy === w.id}
+                        onClick={() => togglePause(w, paused)}
+                        className={`min-h-[40px] rounded-lg text-[11px] font-bold disabled:opacity-50 ${paused ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'}`}
+                      >
+                        {paused ? 'استئناف الحجوزات' : 'إيقاف الحجوزات'}
+                      </button>
+                      {/* التمييزُ (featured) من الباقة — فالتبديلُ السريع هو تبديلُ الباقة نفسِها. */}
+                      <select
+                        value={w.plan}
+                        disabled={busy === w.id}
+                        onChange={(e) => {
+                          // تفاؤليّاً كي لا يرتدّ الاختيار حتى يعود load()؛ وهو يصحّحه عند الخطأ.
+                          const plan = e.target.value;
+                          setRows((rs) => rs && rs.map((x) => (x.id === w.id ? { ...x, plan } : x)));
+                          void set(w, w.status, plan, null);
+                        }}
+                        aria-label="الباقة"
+                        className="field min-h-[40px] py-1 text-[11px] font-bold"
+                      >
+                        {(cfg?.plans ?? []).map((pl) => (
+                          <option key={pl.code} value={pl.code}>{pl.name}</option>
+                        ))}
+                        {!cfg?.plans.some((pl) => pl.code === 'free') && <option value="free">مجّانيّة</option>}
+                        {cfg && !cfg.plans.some((pl) => pl.code === w.plan) && w.plan !== 'free' && <option value={w.plan}>{w.plan}</option>}
+                      </select>
+                    </div>
+                    {/* الدخولُ على لوحة المغسلة بصفة الإدارة — لمتابعة الوضع كما يراه صاحبُها. */}
+                    <a href={`/wash/owner/?id=${w.id}`} className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-700">
+                      <ShieldIcon className="h-4 w-4 shrink-0" />
+                      لوحة المغسلة (بصفة الإدارة)
+                    </a>
+                    <div className="rounded-xl bg-slate-50 p-2 text-[11px]">
+                      {!list ? (
+                        <SpinnerIcon className="mx-auto h-4 w-4 text-brand" />
+                      ) : list.length === 0 ? (
+                        <p className="text-center text-slate-400">لا حجوزاتَ بعد</p>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {list.map((b) => (
+                            <li key={b.id} className="flex flex-wrap items-center gap-x-2 border-b border-slate-200 pb-1.5 last:border-0 last:pb-0">
+                              <span className="font-bold text-slate-700">{fmtAt(b.starts_at)}</span>
+                              <span>{b.name}</span>
+                              {b.phone && <span dir="ltr" className="text-slate-500">{displayPhone(b.phone)}</span>}
+                              <span className="text-slate-500">{b.service_name}</span>
+                              <span className="ms-auto font-semibold text-slate-600">{BOOKING_LABELS[b.status]}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </article>
             );
           })}
-        </ul>
+        </div>
       </section>
 
       <section className="card p-5">
