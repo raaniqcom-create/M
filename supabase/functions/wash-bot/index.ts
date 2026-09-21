@@ -396,17 +396,28 @@ async function onMessage(msg: Json, u: User) {
  *  وهنا يُقرأ السرُّ من `SECRET` نفسِها التي يقارن بها الحارسُ أدناه. فالقيمةُ
  *  واحدةٌ من مصدرٍ واحد: **يستحيل أن تفترق**. وبطلت الخطوةُ اليدويّةُ كلُّها.
  *
- *  ── والبابُ مغلقٌ إلّا على مفتاح الخدمة ──────────────────────────────────
+ *  ── والبابُ مغلقٌ إلّا على من يملك المشروع ───────────────────────────────
  *
  *  `verify_jwt = false` على هذه الدالّة (تيليجرام لا يحمل جلسة)، فالحراسةُ
- *  هنا. ومفتاحُ الخدمة لا يخرج إلى متصفّح أبداً — يُقرأ في Actions من واجهة
- *  الإدارة. وبلا هذا الحارس يصير النداءُ مفتوحاً لكلّ أحد: لا يُفسد شيئاً
- *  (يُعيد ضبطَ ما هو مضبوط) لكنّه يكشف صحّةَ المفتاح لمن جرّبه.
+ *  هنا. والحارسُ **رمزُ واجهة الإدارة** يُفحص عند مصدره: تُسأل به واجهةُ
+ *  Supabase عن هذا المشروع بعينه، فإن ردّت مرجعَه فحاملُه يملك المشروع.
+ *
+ *  ولم يكن الحارسُ الأوّلُ مفتاحَ الخدمة عبثاً — بل لأنّه أبسط. لكنّ الرمزَ
+ *  الذي في Actions لا يُخوَّل قراءةَ مفاتيح المشروع (تردّ الواجهةُ 403)، فلا
+ *  سبيلَ إلى مفتاح الخدمة من هناك. وفحصُ الرمز عند مصدره أقوى على كلّ حال:
+ *  لا يُنقل مفتاحٌ دائمٌ في ترويسة، ويسقط الإذنُ ساعةَ يُبطَل الرمز.
  */
 async function setup(req: Request): Promise<Response> {
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const given = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!key || given !== key) return new Response('forbidden', { status: 403 });
+  const ref = SUPABASE_URL.replace('https://', '').split('.')[0];
+  if (!given || !ref) return new Response('forbidden', { status: 403 });
+  const who = await fetch(`https://api.supabase.com/v1/projects/${ref}`, {
+    headers: { Authorization: `Bearer ${given}` },
+  }).catch(() => null);
+  if (!who?.ok) return new Response('forbidden', { status: 403 });
+  const proj = (await who.json().catch(() => null)) as { ref?: string } | null;
+  // ومطابقةُ المرجع لازمة: رمزٌ صالحٌ لحسابٍ آخرَ يردّ 200 لمشروعه هو.
+  if (proj?.ref !== ref) return new Response('forbidden', { status: 403 });
 
   const hook = `${SUPABASE_URL}/functions/v1/wash-bot`;
   const set = await fetch(`${API}/setWebhook`, {

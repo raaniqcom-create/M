@@ -27,23 +27,12 @@ const write = async (text) => {
   if (out) (await import('node:fs')).writeFileSync(out, text);
 };
 
-const keysRes = await fetch(`https://api.supabase.com/v1/projects/${REF}/api-keys?reveal=true`, {
-  headers: { Authorization: `Bearer ${TOKEN}` },
-});
-if (!keysRes.ok) {
-  await write(`تعذّر قراءة مفاتيح المشروع — HTTP ${keysRes.status}\n${(await keysRes.text()).slice(0, 600)}\n`);
-  process.exit(1);
-}
-const keys = await keysRes.json();
-const service = keys.find((k) => k.name === 'service_role')?.api_key;
-if (!service) {
-  await write(`لم يُوجد مفتاحُ الخدمة في الرد. الأسماءُ: ${keys.map((k) => k.name).join(', ')}\n`);
-  process.exit(1);
-}
-
+// والرمزُ يُمرَّر كما هو: الدالّةُ تفحصه عند مصدره (تسأل به واجهةَ الإدارة
+// عن هذا المشروع بعينه). ولا يُقرأ مفتاحُ الخدمة — الرمزُ هنا غيرُ مخوَّلٍ
+// لقراءة مفاتيح المشروع، تردّ الواجهةُ 403.
 const res = await fetch(`https://${REF}.supabase.co/functions/v1/wash-bot?setup=1`, {
   method: 'POST',
-  headers: { Authorization: `Bearer ${service}` },
+  headers: { Authorization: `Bearer ${TOKEN}` },
 });
 const body = await res.text();
 let pretty = body;
