@@ -2814,6 +2814,8 @@ async function correctSchedule(chat: number, userId: number, d: Draft, raw: stri
     // لمحطةٍ قديمةٍ تحت اسمٍ جديد — فيُنشر صفٌّ يربط المواطنَ بصفحةِ محطةٍ
     // لا يصلها وقود، والمعاينةُ تقول «مسجّلة» فيُصدَّق.
     const old = sched.lines[i];
+    /** أسبق هذا التصحيحَ تصحيحٌ للمنطقة؟ فما كتبه بيده لا يُمحى. */
+    const cityFixed = old.fixed === 'city' || old.fixed === 'both';
     const m = matchLine(v, await platformStations(), old.product, await scheduleFixes());
     const known = !!m.stationId || m.score >= MATCH_FLOOR || !!officialFor(v) || !!m.fromFix?.name;
     // و`matchLine` تطابق اسماً ولا تعرف قسماً: المصفى والغرضُ يُحملان من السطر
@@ -2831,12 +2833,21 @@ async function correctSchedule(chat: number, userId: number, d: Draft, raw: stri
       // و`raw_name` عمودٌ يُنشر بنصّ القناة بحقّ: هو سجلُّ ما وصل.
       raw: old.raw,
       name: known ? m.name : v,
-      city: m.city ?? old.city,
+      // ── ومنطقةٌ كتبها بيده لا يمحوها تصحيحُ الاسم ──────────────────────
+      //
+      // **كان الترتيبُ يُلغي نصفَ عمله صامتاً.** يضغط ✏️ ← المنطقة فيكتب
+      // «حديثة»، ثمّ ✏️ ← الاسم ليصحّح حرفاً — فتُعاد المطابقةُ وتردّ مدينةً،
+      // و`m.city ?? old.city` تُقدّمها على ما كتب. فتضيع «حديثة» بلا كلمة.
+      //
+      // وصار أسوأ بعد التعلّم: السطرُ يُوسَم 'both'، فتُحفظ مدينةُ المطابق في
+      // `schedule_fixes` **كأنّها التي أملاها**، وتسبق القوائمَ في كلّ جدولٍ
+      // بعده. فخطأُ ترتيبٍ في دقيقةٍ يصير قاعدةً دائمة.
+      city: cityFixed ? old.city : (m.city ?? old.city),
       refinery: old.refinery,
       purpose: old.purpose,
       key: old.key,
       // وما صُحّح يُسمّى: من صحّح المنطقةَ ثمّ الاسمَ صحّحهما معاً.
-      fixed: old.fixed === 'city' || old.fixed === 'both' ? 'both' : 'name',
+      fixed: cityFixed ? 'both' : 'name',
     };
   } else {
     sched.lines[i].city = v;
