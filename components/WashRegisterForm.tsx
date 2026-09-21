@@ -327,6 +327,23 @@ export function WashRegisterForm() {
         };
       })
     );
+
+    // **والإدارةُ يجب أن تعلم أنّ طلباً ينتظر.** «اريد يصل الطلب إلى حساب بوت
+    // محطة الغسل» — صاحبُ المنصّة. وقبلها كان الطلبُ يُحفظ صامتاً في جدولٍ لا
+    // يراقبه أحد: المغسلةُ تنتظر مراجعةً ودفعاً، ولا خبرَ يخرج.
+    //
+    // والنداءُ بلا `await` وبـ`catch` فارغ: نجاحُ التسجيل قد تمّ في القاعدة،
+    // وشبكةٌ تسقط عند الإشعار يجب ألّا تُري صاحبَ المغسلة خطأً على تسجيلٍ
+    // نجح. والنصُّ يُؤلَّف في الدالّة من القاعدة — لا يُمرَّر من هنا حرف.
+    fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/admin-alert`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      },
+      body: JSON.stringify({ event: 'wash-registration', washId: id }),
+    }).catch(() => {});
+
     setBusy(false);
     setDone(svcErr ? 'تعذّر حفظ الخدمات — أضفها من لوحتك لاحقاً.' : '');
   }

@@ -170,27 +170,105 @@ async function pushToAdmins(title: string, body: string) {
 const escapeHtml = (s: string) =>
   s.split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');
 
-async function telegramAdmins(text: string) {
-  const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
-  const ids = (Deno.env.get('TELEGRAM_ADMIN_IDS') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  if (!token || !ids.length) return;
-  await Promise.allSettled(
-    ids.map((chat_id) =>
-      fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+const adminIds = () =>
+  (Deno.env.get('TELEGRAM_ADMIN_IDS') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+/** يُرسل إلى معرّفات الإدارة ببوتٍ بعينه، ويردّ **كم وصلت فعلاً**.
+ *
+ *  والعدُّ ليس زينةً: معرّفُ المستخدم في تيليجرام واحدٌ عبر البوتات، لكنّ
+ *  البوتَ لا يبدأ محادثةً — فمن لم يضغط «ابدأ» في بوتٍ ما يردّ عليه ٤٠٣.
+ *  فبلا عدٍّ يُقرأ الصمتُ نجاحاً، والطلبُ يضيع.
+ *
+ *  ورقمُ الحالة وحدَه لا يكفي: تيليجرام يردّ ٢٠٠ ومعها `ok:false` لأسبابٍ
+ *  شتّى، فتُقرأ الرايةُ من الجسم. */
+async function sendVia(token: string | undefined, text: string, extra: Json = {}): Promise<number> {
+  const ids = adminIds();
+  if (!token || !ids.length) return 0;
+  const results = await Promise.allSettled(
+    ids.map(async (chat_id) => {
+      const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         // charset stated outright: Arabic arriving as ????? is what happens
         // when something downstream guesses latin-1
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({ chat_id, text, parse_mode: 'HTML' }),
-      })
-    )
+        body: JSON.stringify({ chat_id, text, parse_mode: 'HTML', ...extra }),
+      });
+      const body = (await r.json().catch(() => ({}))) as { ok?: boolean; description?: string };
+      if (!body.ok) console.error('telegram', chat_id, r.status, body.description ?? '');
+      return body.ok === true;
+    })
   );
+  return results.filter((r) => r.status === 'fulfilled' && r.value).length;
+}
+
+type Json = Record<string, unknown>;
+
+const telegramAdmins = (text: string) => sendVia(Deno.env.get('TELEGRAM_BOT_TOKEN'), text);
+
+/** طلبُ تسجيل مغسلةٍ يصل **بوتَ «محطة الغسل»** — «اريد يصل الطلب إلى حساب بوت
+ *  محطة الغسل»، صاحبُ المنصّة. وهو البوتُ الذي يُدار منه القسمُ كلُّه، فالخبرُ
+ *  يصل حيث العمل.
+ *
+ *  **وإن لم يصل، يسقط إلى بوت الوقود.** لا لمخالفة الطلب بل لضمانه: طلبُ
+ *  تسجيلٍ ينتظر مراجعةً ودفعاً، وضياعُه صامتاً أسوأُ من وصوله بالباب الثاني.
+ *  وثلاثةُ أسبابٍ تمنع الأوّل وكلُّها واقعة: السرُّ لم يُضبط بعد، أو
+ *  الإدارةُ لم تضغط «ابدأ» في البوت الجديد، أو دُوِّر مفتاحُه. */
+async function washAdmins(text: string): Promise<{ via: 'wash' | 'fuel' | 'none'; sent: number }> {
+  const sent = await sendVia(Deno.env.get('WASH_TELEGRAM_BOT_TOKEN'), text);
+  if (sent) return { via: 'wash', sent };
+  const fell = await telegramAdmins(
+    text + `\n\n<i>وصلك هنا لأنّ بوت «محطة الغسل» لم يستقبله — اضغط «ابدأ» فيه.</i>`
+  );
+  return fell ? { via: 'fuel', sent: fell } : { via: 'none', sent: 0 };
 }
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
-    const { event, stationId, reason } = await req.json();
+    const { event, stationId, washId, reason } = await req.json();
+
+    // ── طلبُ تسجيل مغسلة ─────────────────────────────────────────────────
+    //
+    // **قبل قراءة المحطة**، لأنّ هذا الحدثَ لا محطّةَ له — و`stationId`
+    // الفارغةُ كانت تردّ 404 قبل أن يُنظر في نوع الحدث.
+    //
+    // والنصُّ يُؤلَّف هنا من القاعدة كسائر الأحداث: المتصلُ يسمّي حدثاً
+    // ويمرّر معرّفاً، ولا يكتب حرفاً. وإلّا صار البابُ قناةً مفتوحةً لمن
+    // يحمل المفتاحَ العامّ يكتب ما شاء على تيليجرام الإدارة.
+    if (event === 'wash-registration') {
+      const { data: wash } = await db
+        .from('car_washes')
+        // والباقةُ تُقرأ باسمها لا برمزها: «الأساسيّة» و«basic» سواءٌ في
+        // القاعدة، وليستا سواءً في رسالةٍ تُقرأ على هاتف.
+        .select('name, city, area, phone, owner_name, plan, wash_plans(name, price_iqd)')
+        .eq('id', washId)
+        .maybeSingle();
+      if (!wash) return json({ error: 'unknown wash' }, 404);
+
+      const plan = (wash as { wash_plans?: { name?: string; price_iqd?: number } | null }).wash_plans;
+
+      const where = [wash.city, wash.area].filter(Boolean).join(' — ');
+      const lines = [
+        '<b>🧽 طلب تسجيل مغسلة</b>',
+        `<b>${escapeHtml(String(wash.name ?? ''))}</b>${where ? ` — ${escapeHtml(where)}` : ''}`,
+        wash.owner_name ? `صاحبها: ${escapeHtml(String(wash.owner_name))}` : null,
+        // والهاتفُ سطرٌ وحدَه كي يُنسخ بلمسةٍ من تيليجرام — والإدارةُ تتّصل منه.
+        wash.phone ? `<code>${escapeHtml(String(wash.phone))}</code>` : null,
+        plan?.name
+          ? `الباقة: ${escapeHtml(plan.name)}${plan.price_iqd ? ` — ${plan.price_iqd.toLocaleString('en-US')} د.ع` : ''}`
+          : wash.plan
+            ? `الباقة: ${escapeHtml(String(wash.plan))}`
+            : null,
+        '',
+        'ينتظر المراجعةَ والدفع. الاعتمادُ من لوحة الإدارة ← المغاسل.',
+      ].filter((l) => l !== null);
+
+      const r = await washAdmins(lines.join(String.fromCharCode(10)));
+      // و«لم يصل أحداً» ليست 200 صامتة: طلبٌ لا يعلم به أحدٌ هو الحالةُ
+      // التي وُضع هذا النداءُ كلُّه لمنعها، فتُقال في الرد وتُكتب في السجلّ.
+      if (r.via === 'none') console.error('wash-registration: لم يصل أيَّ إدارة', washId);
+      return json({ ok: r.via !== 'none', via: r.via, sent: r.sent });
+    }
 
     const { data: station } = await db
       .from('stations')
