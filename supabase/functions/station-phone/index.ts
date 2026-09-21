@@ -211,15 +211,25 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!station) return json({ error: 'المحطة غير موجودة' }, 404);
 
-    // Another station already publishing this number would leave drivers with
-    // two entries pointing at one forecourt.
+    // ── والنقلُ لا يُمنع، ويُقال ما وقع ────────────────────────────────────
+    //
+    // «تغييرُ معلومات المحطة ونقلُها إلى حسابٍ آخر دون أيّ شرط — للإدارة
+    // وحدَها» (صاحبُ المنصّة، ٢١ أيلول ٢٠٢٦). وهذا البابُ للإدارة أصلاً:
+    // ما دونه يُردّ بـ403 قبل أن يُقرأ رقم.
+    //
+    // وكان رقمٌ عليه محطةٌ أخرى يُردّ بـ409. والحُجّةُ كانت «صفّان لساحةٍ
+    // واحدة» — وهي حُجّةُ تسجيلٍ لا حُجّةُ نقل: من ينقل محطةً بيده يعرف ما
+    // ينقل، والمنعُ يوقفه عن حالةٍ مشروعة (رجلٌ يملك محطتين).
+    //
+    // **ولا يُمنع، ويُقال.** الأثرُ الوحيدُ أنّ لوحةَ ذلك الحساب تعرض محطةً
+    // واحدة — `my_station()` فيها `limit 1` وتُقدّم الأقدم — فالثانيةُ تبقى
+    // على الموقع ولا يديرها صاحبُها. فيُردَّ اسمُها لتُقال للإدارة صراحةً.
     const { data: clash } = await db
       .from('stations')
       .select('id, name')
       .eq('phone', `0${c}`)
       .neq('id', stationId)
       .maybeSingle();
-    if (clash) return json({ error: `الرقم مستخدم في «${clash.name}»` }, 409);
 
     const email = `p${c}@muhta.app`;
     // كانت مشتقّةً من الرقم نفسِه، واسمُ الدخول ذلك الرقم — فالنصفان علنيّان.
@@ -244,11 +254,11 @@ Deno.serve(async (req) => {
       ownerId = list?.users?.find((u) => u.email === email)?.id ?? null;
     }
     if (!ownerId) return json({ error: 'تعذّر تجهيز حساب الرقم الجديد' }, 500);
-    // الرقمُ نفسُه لكنّ المحطةَ باسم غيرِ حسابه (استُرجعت باسم المدير مثلاً):
-    // تُعاد إليه. ولا يُرفض إلا ما لا يغيّر شيئاً.
-    if (core(station.phone) === c && station.owner_id === ownerId) {
-      return json({ error: 'المحطة على هذا الرقم وحسابه أصلاً' }, 400);
-    }
+    // والرقمُ نفسُه وحسابُه نفسُه: لا شيءَ يتغيّر. وكان يُردّ خطأً، وهو ليس
+    // خطأً بل لا-عمل — فيُقال ذلك ويُردّ نجاحاً.
+    const noop = core(station.phone) === c && station.owner_id === ownerId;
+
+    if (noop) return json({ ok: true, phone: `0${c}`, password: null, noop: true });
 
     const { error } = await db
       .from('stations')
@@ -262,7 +272,12 @@ Deno.serve(async (req) => {
     // ورديةٌ رُفعت إلى الأساسيّ لا تبقى صفَّ وردية.
     await db.from('station_managers').delete().eq('user_id', ownerId);
 
-    return json({ ok: true, phone: `0${c}`, password: issued });
+    return json({
+      ok: true,
+      phone: `0${c}`,
+      password: issued,
+      ...(clash ? { alsoOwns: clash.name } : {}),
+    });
   } catch (err) {
     console.error('station-phone', err);
     return json({ error: 'تعذّر إتمام الطلب' }, 500);

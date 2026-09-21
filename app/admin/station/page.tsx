@@ -57,6 +57,9 @@ function Panel() {
   const [edit, setEdit] = useState({
     address: '',
     city: '',
+    // اسمُ صاحب المحطة: يُعرض في المراسلة ويُنادى به، وكان يُكتب مرّةً عند
+    // التسجيل ولا يُصحَّح أبداً — فيبقى اسمُ من سجّلها بعد أن تنتقل لغيره.
+    contactName: '',
     kind: 'private' as Station['kind'],
     lat: null as number | null,
     lng: null as number | null,
@@ -70,6 +73,7 @@ function Panel() {
     setEdit({
       address: station.address ?? '',
       city: station.city ?? '',
+      contactName: station.contact_name ?? '',
       kind: station.kind,
       lat: station.lat ?? null,
       lng: station.lng ?? null,
@@ -286,6 +290,7 @@ function Panel() {
     const patch = {
       address: edit.address.trim(),
       city: edit.city,
+      contact_name: edit.contactName.trim(),
       kind: edit.kind,
       lat: edit.lat,
       lng: edit.lng,
@@ -343,10 +348,18 @@ function Panel() {
     const out = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) return setPhoneNote(out.error ?? 'تعذّر التغيير');
+    // ولا منعَ بعد اليوم، فيُقال ما وقع: النقلُ لا يُردّ لأنّ الرقمَ عليه
+    // محطةٌ أخرى — لكنّ لوحةَ ذلك الحساب تعرض واحدةً (الأقدم)، فالثانيةُ
+    // تبقى على الموقع ولا يديرها صاحبُها. وهذا يُقرأ الآن لا يُكتشف بعد شهر.
+    const also = out.alsoOwns
+      ? `\n⚠️ وهذا الرقم عليه «${out.alsoOwns}» أيضاً — لوحتُه تعرض محطةً واحدة، فالأخرى لا يديرها.`
+      : '';
     setPhoneNote(
-      out.password
-        ? `تم. الدخول: ${out.phone} · كلمة المرور: ${out.password}`
-        : `تم. الرقم ${out.phone} له حساب سابق، يدخل بكلمة مروره المعروفة.`
+      out.noop
+        ? `المحطة على هذا الرقم وحسابه أصلاً — لم يتغيّر شيء.`
+        : (out.password
+            ? `تم. الدخول: ${out.phone} · كلمة المرور: ${out.password}`
+            : `تم. الرقم ${out.phone} له حساب سابق، يدخل بكلمة مروره المعروفة.`) + also
     );
     setNewPhone('');
     await load();
@@ -501,8 +514,8 @@ function Panel() {
       <section id="edit" className="card mt-4 p-5">
         <h2 className="text-sm font-bold">تعديل بيانات المحطة</h2>
         <p className="mt-1 text-xs text-slate-400">
-          العنوان والمدينة والموقع وأوقات العمل. الموقع هو ما يقود الناس إليها،
-          فتغييره يُعيد بناء الموقع تلقائياً.
+          العنوان والمدينة واسم صاحبها والموقع وأوقات العمل. الموقع هو ما يقود
+          الناس إليها، فتغييره يُعيد بناء الموقع تلقائياً.
         </p>
 
         <label className="mt-4 block">
@@ -527,6 +540,19 @@ function Panel() {
               </option>
             ))}
           </select>
+        </label>
+
+        <label className="mt-3 block">
+          <span className="text-xs font-bold text-slate-600">اسم صاحب المحطة</span>
+          <input
+            value={edit.contactName}
+            onChange={(e) => setEdit({ ...edit, contactName: e.target.value })}
+            placeholder="الاسم الذي يُنادى به"
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base"
+          />
+          <span className="mt-1 block text-[11px] text-slate-400">
+            يظهر في المراسلة ولا يظهر للمستخدمين. وينتقل مع المحطة إن نُقلت، فيُصحَّح هنا.
+          </span>
         </label>
 
         <p className="mt-3 text-xs font-bold text-slate-600">النوع</p>
