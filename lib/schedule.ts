@@ -44,6 +44,9 @@ export interface ScheduleLine {
   refinery?: string | null;
   /** غرضُ الحمولة — وسمُ صفٍّ لا منتجٌ جديد. */
   purpose?: SchedulePurpose;
+  /** طُبّق على هذا السطر تصحيحٌ محفوظٌ لصاحب المنصّة — فهو معروفٌ ولو لم
+   *  تبلغ المطابقةُ حدَّها. */
+  fixed?: boolean;
 }
 
 export interface ParsedSchedule {
@@ -459,13 +462,37 @@ export function cityInText(raw: string): string | null {
 
 export const MATCH_FLOOR = 55;
 
+/** تصحيحٌ كتبه صاحبُ المنصّة بيده على سطرٍ في البوت — وحُفظ ليُطبَّق وحدَه.
+ *
+ *  أحدُ الحقلين قد يكون فارغاً: من صحّح المنطقةَ وحدَها لم يقل شيئاً عن
+ *  الاسم، فلا يُفرض عليه اسمٌ لم يكتبه. */
+export interface ScheduleFix {
+  name?: string | null;
+  city?: string | null;
+  stationId?: string | null;
+}
+
+/** بمفتاح `normalizeName` لنصّ القناة — كـ`ALIASES` سواءً بسواء. */
+export type ScheduleFixes = ReadonlyMap<string, ScheduleFix>;
+
 export function matchLine(
   raw: string,
   platform: PlatformStation[],
-  product: FuelProduct = 'gasoline_regular'
+  product: FuelProduct = 'gasoline_regular',
+  fixes?: ScheduleFixes
 ): ScheduleLine {
+  // ── وتصحيحُ صاحب المنصّة قبل كلّ شيء ───────────────────────────────────
+  //
+  // «صحّحتُ ١٨ اسمَ محطةٍ وعنوانَها — أريد عند إضافتها مرّةً أخرى يتعرّف عليها
+  // البوت مباشرة» (٢١ أيلول). والتصحيحُ يدخل من باب المرادفات نفسِه: يُبدّل
+  // نصَّ السطر قبل البحث في المسح وقبل الربط بالاسم — فيجري عليه ما يجري
+  // على سطرٍ كتبته القناةُ صحيحاً، لا فرعٌ ثانٍ له سلوكٌ آخر.
+  //
+  // **وهو يسبق `ALIASES`**: جدولُ المرادفات مكتوبٌ سلفاً لكلّ الأيّام، وهذا
+  // كتبه صاحبُ المنصّة عن هذا السطر بعينه ورآه منشوراً.
+  const fix = fixes?.get(normalizeName(raw));
   // المرادفُ يُبدّل السطرَ كلَّه: للبحث في المسح وللربط بالاسم معاً.
-  const text = ALIASES.get(normalizeName(raw)) ?? raw;
+  const text = fix?.name ?? ALIASES.get(normalizeName(raw)) ?? raw;
   const line = matchLoose(raw, text, platform, product);
 
   // ── والاسمُ الرسميُّ والمكانُ الرسميُّ يغلبان ──────────────────────────
@@ -476,11 +503,27 @@ export function matchLine(
   // الرسميّة. والربطُ بمحطة المنصّة يبقى كما حُسب، واسمُ المنصّة يبقى لما
   // رُبط — فصفحتُها باسمها الذي يعرفه صاحبُها.
   const official = officialFor(text);
-  if (!official) return line;
+  const out = official
+    ? { ...line, name: line.stationId ? line.name : official.name, city: official.city }
+    : line;
+  if (!fix) return out;
+
+  // ــ وما أقرّه يبقى كما أقرّه ــــــــــــــــــــــــــــــــــــــــــــــ
+  //
+  // الاسمُ الذي كتبه يُكتب إن لم يعرفه النظامُ من نفسه — وهي قاعدةُ المحرّر
+  // نفسُها (`known` في البوت): ما عرفه النظامُ يُكتب باسم النظام، وما لم
+  // يعرفه يبقى كما كُتب. واسمُ المنصّة يبقى لما رُبط: صفحتُها باسمها الذي
+  // يعرفه صاحبُها.
+  //
+  // والمنطقةُ التي كتبها تسبق المنطقةَ الرسميّة: هو نظر إلى هذا السطر بعينه.
+  //
+  // و`fixed` تقول للبوت إنّ السطرَ معروفٌ ولو لم يبلغ حدَّ المطابقة — فلولاها
+  // لَرُدَّ الاسمُ المصحَّحُ إلى ما كتبته القناةُ عند العرض.
   return {
-    ...line,
-    name: line.stationId ? line.name : official.name,
-    city: official.city,
+    ...out,
+    name: out.stationId ? out.name : (fix.name ?? out.name),
+    city: fix.city ?? out.city,
+    fixed: true,
   };
 }
 
@@ -775,14 +818,18 @@ export function readManualLine(raw: string): ManualLine | null {
 }
 
 /** المنشورُ كاملاً: قراءةٌ ثمّ مطابقةُ كلّ سطر. */
-export function readSchedule(text: string, platform: PlatformStation[]): ParsedSchedule | null {
+export function readSchedule(
+  text: string,
+  platform: PlatformStation[],
+  fixes?: ScheduleFixes
+): ParsedSchedule | null {
   const parsed = parseSchedule(text);
   if (!parsed) return null;
   return {
     product: parsed.product,
     // و`matchLine` تطابق اسماً ولا تعرف قسماً: المصفى والغرضُ يركبان بعدها.
     lines: parsed.rows.map((r) => ({
-      ...matchLine(r.name, platform, r.product),
+      ...matchLine(r.name, platform, r.product, fixes),
       refinery: r.refinery,
       purpose: r.purpose,
     })),

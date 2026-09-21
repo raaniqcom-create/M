@@ -25,6 +25,7 @@ import {
   cityInText,
   lineProduct,
   matchLine,
+  type ScheduleFixes,
   readProduct,
   type PlatformStation,
   type ScheduleLine,
@@ -266,7 +267,11 @@ export interface OfficialTable {
  *
  *  عمودُ «نوع الوقود» يُخرج سطراً واحداً؛ وأعمدةُ المنتجات تُخرج سطراً لكلّ
  *  خانةٍ ليست شرطة. والمصبُّ يعرف سطراً لمنتجٍ واحد، فهذه هي الترجمة. */
-export function readOfficialTable(text: string, platform: PlatformStation[]): OfficialTable {
+export function readOfficialTable(
+  text: string,
+  platform: PlatformStation[],
+  fixes?: ScheduleFixes
+): OfficialTable {
   const forDate = tableDate(text);
   const source = tableSource(text);
   const lines: ScheduleLine[] = [];
@@ -313,7 +318,7 @@ export function readOfficialTable(text: string, platform: PlatformStation[]): Of
     if (!wanted.length) continue;
 
     for (const product of wanted) {
-      const m = matchLine(name, platform, product);
+      const m = matchLine(name, platform, product, fixes);
       // المدينةُ الرسميّة (officialStations.ts) تسبق عمودَ الكتاب: كتبها الكتابُ
       // «طليحة» تحت الرمادي وهي على الكيلو ١٦٠ في الرطبة.
       lines.push({ ...m, city: officialFor(name) ? m.city : (city ?? m.city) });

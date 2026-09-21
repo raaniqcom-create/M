@@ -11,6 +11,8 @@ import { looksLikeOfficialTable, readOfficialTable } from '../../../lib/official
 // وقاعدةُ يوم اللوحة تُستورد ولا تُعاد كتابتُها: شاشةُ التحكّم يجب أن تُدير
 // اليومَ الذي تعرضه الصفحةُ نفسُه — انظر `boardDay` أدناه.
 import { resolveBoardDay } from '../../../lib/board.ts';
+// والمفتاحُ بالتطبيع نفسِه الذي يطابق به المطابق — فلا قائمتان تفترقان.
+import { normalizeName } from '../../../lib/nearbyFuel.ts';
 import {
   MATCH_FLOOR,
   looksLikeSchedule,
@@ -18,6 +20,7 @@ import {
   readManualLine,
   readSchedule,
   type PlatformStation,
+  type ScheduleFixes,
   type ScheduleLine as RawLine,
 } from '../../../lib/schedule.ts';
 
@@ -2570,6 +2573,75 @@ function valuePicker(l: ScheduleLine, i: number, field: string) {
 }
 
 /** المحطاتُ المعتمدة بإحداثيّاتها — منها يأتي الربطُ ومنها «مسجّلة». */
+// ---------- تصحيحاتُ صاحب المنصّة ----------
+//
+// «صحّحتُ ١٨ اسمَ محطةٍ وعنوانَها — أريد عند إضافتها مرّةً أخرى يتعرّف عليها
+// البوت مباشرة» (٢١ أيلول ٢٠٢٦). فما يُصحَّح بزرّ ✏️ يُحفظ عند النشر، ويُقرأ
+// قبل مطابقة كلّ جدولٍ بعده. انظر `20261006_schedule_fixes.sql`.
+
+/** التصحيحاتُ المحفوظة، بمفتاح `normalizeName` لنصّ القناة.
+ *
+ *  **وقراءةٌ فاشلةٌ تُردّ خريطةً فارغة لا خطأً.** الجدولُ يُقرأ ويُنشر بلا
+ *  تصحيحاتٍ كما كان يُقرأ قبل وجودها؛ ولو رُفع الخطأُ لَتعطّل النشرُ كلُّه
+ *  لأنّ جدولَ تحسينٍ لم يُقرأ. */
+async function scheduleFixes(): Promise<ScheduleFixes> {
+  const { data, error } = await db
+    .from('schedule_fixes')
+    .select('raw_key, station_name, city, station_id')
+    .range(0, 9_999);
+  if (error) {
+    console.error('scheduleFixes', error.message);
+    return new Map();
+  }
+  return new Map(
+    (data ?? []).map((r) => [
+      r.raw_key as string,
+      { name: r.station_name as string | null, city: r.city as string | null, stationId: r.station_id as string | null },
+    ])
+  );
+}
+
+/** ما صحّحه بيده في هذه الدفعة — يُحفظ بعد أن يُكتب الجدول.
+ *
+ *  **ولا يُحفظ إلّا ما وسمه المحرّر بـ`fixed`.** أكثرُ الأسطر يختلف فيها
+ *  `raw` عن `name` لأنّ المطابقَ أصاب — «السريع البريشة» تصير «محطة تعبئة
+ *  وقود الرمادي السريع». فلو تُعلِّم من الفرق لَثُبّت كلُّ تخمينٍ مرّ.
+ *
+ *  **وفشلُه لا يمسّ النشر.** الجدولُ مكتوبٌ والإشعارُ خارج؛ وتعلُّمٌ لم يقع
+ *  يعني تصحيحاً يُعاد غداً، لا خبراً خطأً اليوم. */
+/** والعربيّةُ تعدّ على أربعة أوجه — كـ`countWord` و`areaWord`. */
+const fixWord = (n: number) =>
+  n === 1 ? 'تصحيحٌ واحد' : n === 2 ? 'تصحيحان' : n <= 10 ? `${n} تصحيحات` : `${n} تصحيحاً`;
+
+async function learnFixes(lines: ScheduleLine[]): Promise<number> {
+  const now = new Date().toISOString();
+  const rows = lines
+    .filter((l) => l.fixed && l.raw?.trim())
+    .map((l) => ({
+      raw_key: normalizeName(l.raw),
+      raw_text: l.raw.trim(),
+      station_name: normalizeName(l.name) === normalizeName(l.raw) ? null : l.name,
+      city: l.city,
+      station_id: l.stationId,
+      updated_at: now,
+    }))
+    // ولا صفَّ لا يقول شيئاً — وهو قيدُ الجدول نفسُه.
+    .filter((r) => r.raw_key && (r.station_name || r.city));
+  if (!rows.length) return 0;
+
+  // وآخرُ تصحيحٍ يغلب: إملاءٌ واحدٌ قد يُصحَّح مرّتين في الدفعة نفسِها (محطةٌ
+  // بمنتجين)، والفهرسُ الفريدُ يردّ الدفعةَ كلَّها لو حملت مفتاحاً مكرّراً.
+  const byKey = new Map(rows.map((r) => [r.raw_key, r]));
+  const { error } = await db
+    .from('schedule_fixes')
+    .upsert([...byKey.values()], { onConflict: 'raw_key' });
+  if (error) {
+    console.error('learnFixes', error.message);
+    return 0;
+  }
+  return byKey.size;
+}
+
 async function platformStations(): Promise<PlatformStation[]> {
   const { data } = await db
     .from('stations_public')
@@ -2595,7 +2667,8 @@ async function platformStations(): Promise<PlatformStation[]> {
  *  اللصق. والكتابُ يقوله بنصّه؛ فإن لم يُقرأ تُترك المسوّدةُ بلا تاريخٍ وزرُّ 📅
  *  يضبطه — ولا يُخترع يومٌ لم يُكتب. */
 async function proposeOfficial(chat: number, userId: number, text: string) {
-  const t = readOfficialTable(text, await platformStations());
+  const [platformT, fixesT] = await Promise.all([platformStations(), scheduleFixes()]);
+  const t = readOfficialTable(text, platformT, fixesT);
   if (!t.lines.length) {
     await send(chat, '⚠️ عرفتُ أنّه كتابٌ رسميّ ولم أقرأ منه صفّاً. أرسله نصّاً بأعمدةٍ مفصولة.');
     return;
@@ -2624,7 +2697,8 @@ async function proposeOfficial(chat: number, userId: number, text: string) {
 
 /** منشورٌ وصل: يُقرأ ويُطابق ويُحفظ مسوّدةً — بلا صفٍّ واحدٍ في القاعدة. */
 async function proposeSchedule(chat: number, userId: number, text: string) {
-  const parsed = readSchedule(text, await platformStations());
+  const [platform, fixes] = await Promise.all([platformStations(), scheduleFixes()]);
+  const parsed = readSchedule(text, platform, fixes);
   if (!parsed || !parsed.lines.length) {
     await send(chat, '⚠️ لم أتعرّف على جدولٍ في هذا المنشور.');
     return;
@@ -2652,7 +2726,7 @@ function isManualPaste(text: string): boolean {
 }
 
 async function proposeManual(chat: number, userId: number, text: string) {
-  const platform = await platformStations();
+  const [platform, fixes] = await Promise.all([platformStations(), scheduleFixes()]);
   const lines: ScheduleLine[] = [];
   // «التاريخ: 2026-09-17» في أوّل سطر — يكتبه وكيلُ الاستخراج (docs/ai) — يضبط
   // اليومَ ولا يُقرأ محطة.
@@ -2667,15 +2741,17 @@ async function proposeManual(chat: number, userId: number, text: string) {
     if (/^\s*التاريخ\s*[:：]/.test(row)) continue;
     const one = readManualLine(row);
     if (!one) continue;
-    const m = matchLine(one.name, platform, one.product ?? 'gasoline_regular');
+    const m = matchLine(one.name, platform, one.product ?? 'gasoline_regular', fixes);
     // الاسمُ من النظام متى عُرف (المنصّةُ، أو الرسميُّ، أو مساعدُ الطريق فوق
     // الحدّ) — «عند وضع الجدول الجديد أريد النتيجةَ مثلَ الموجود في الجدول
     // الحاليّ» (١٦ أيلول). وما لم يُعرف يبقى كما كتبه صاحبُ المنصّة.
     // والمدينةُ الرسميّة تسبق ما كُتب: طليحة في الرطبة وإن كُتبت تحت الرمادي.
-    const known = !!m.stationId || m.score >= MATCH_FLOOR || !!officialFor(one.name);
+    // و`m.fixed` معها: تصحيحٌ محفوظٌ معرفةٌ كمعرفة القوائم — ولولاها لَرُدَّ
+    // الاسمُ المصحَّحُ إلى ما كتبته القناةُ لأنّ المسحَ لا يعرفه.
+    const known = !!m.stationId || m.score >= MATCH_FLOOR || !!officialFor(one.name) || !!m.fixed;
     lines.push({
       ...m,
-      city: officialFor(one.name) ? m.city : (one.city ?? m.city),
+      city: m.fixed || officialFor(one.name) ? m.city : (one.city ?? m.city),
       name: known ? m.name : one.name,
     });
   }
@@ -2719,21 +2795,32 @@ async function correctSchedule(chat: number, userId: number, d: Draft, raw: stri
     // لمحطةٍ قديمةٍ تحت اسمٍ جديد — فيُنشر صفٌّ يربط المواطنَ بصفحةِ محطةٍ
     // لا يصلها وقود، والمعاينةُ تقول «مسجّلة» فيُصدَّق.
     const old = sched.lines[i];
-    const m = matchLine(v, await platformStations(), old.product);
-    const known = !!m.stationId || m.score >= MATCH_FLOOR || !!officialFor(v);
+    const m = matchLine(v, await platformStations(), old.product, await scheduleFixes());
+    const known = !!m.stationId || m.score >= MATCH_FLOOR || !!officialFor(v) || !!m.fixed;
     // و`matchLine` تطابق اسماً ولا تعرف قسماً: المصفى والغرضُ يُحملان من السطر
     // القديم. ولولا ذلك لَفقد صفُّ مولّداتٍ وسمَه لأنّ المشغّل صحّح حرفاً في
     // اسمه — فيُنشر كازاً للسيارات ويُكتب «متوقَّع» في لوحة المحطة.
     sched.lines[i] = {
       ...m,
+      // ــ ونصُّ القناة يبقى: هو مفتاحُ التعلّم ــــــــــــــــــــــــــــــ
+      //
+      // **كان يُكتب فوقه.** `matchLine(v)` تردّ `raw: v` — أي الاسمَ المصحَّح —
+      // فيضيع ما كتبته القناةُ من الصفّ المنشور. ولا يُعرف بعدها أيُّ إملاءٍ
+      // يقابل أيَّ تصحيح، فلا يُتعلَّم منه شيء. ولذلك لم تكن تصحيحاتُ ليلةٍ
+      // ماضيةٍ قابلةً للاسترجاع.
+      //
+      // و`raw_name` عمودٌ يُنشر بنصّ القناة بحقّ: هو سجلُّ ما وصل.
+      raw: old.raw,
       name: known ? m.name : v,
       city: m.city ?? old.city,
       refinery: old.refinery,
       purpose: old.purpose,
       key: old.key,
+      fixed: true,
     };
   } else {
     sched.lines[i].city = v;
+    sched.lines[i].fixed = true;
   }
 
   sched.edit = undefined;
@@ -2829,7 +2916,11 @@ async function editRoute(chat: number, userId: number, data: string, msgId?: num
 
   if (tag === 'sc') {
     const city = CITY_NAMES[Number(arg)];
-    if (city) sched.lines[i].city = city;
+    // واختيارُ المنطقة بالزرّ تصحيحٌ كالكتابة بالحرف — فيُحفظ مثلَه.
+    if (city) {
+      sched.lines[i].city = city;
+      sched.lines[i].fixed = true;
+    }
     await save();
     return void (await showSchedule(chat, sched, msgId));
   }
@@ -3109,6 +3200,13 @@ async function publishDraft(
   // فادّعاؤه عن محطته أولى من خبرٍ عنها.
   await linkBack(chat, d.lines, for_date);
 
+  // ── وما صُحّح بيده يُحفظ ليُعرف غداً ────────────────────────────────────
+  //
+  // **بعد أن يُكتب الجدولُ لا قبله.** التعلّمُ تحسينٌ للغد، والنشرُ خبرُ
+  // الليلة — فلا يقف الثاني على الأوّل. و`learnFixes` تبتلع خطأها وتردّ صفراً.
+  const learnedCount = await learnFixes(d.lines);
+  const learnedLine = learnedCount ? `${NL}🧠 وحُفظ ${fixWord(learnedCount)} — تُعرف في الجداول القادمة بلا تصحيح.` : '';
+
   // ── والنشرُ يرفع الإيقاف ────────────────────────────────────────────────
   //
   // «أوقف الجدولَ الحاليّ ثمّ انشر من جديد» هو الطريقُ الذي طُلب من أجله الزرّ.
@@ -3170,7 +3268,7 @@ async function publishDraft(
       .eq('batch_id', batch_id);
     return {
       ok: true,
-      text: `✅ ${replace ? 'استُبدل' : 'أُضيف إلى'} جدول ${for_date} — ${countWord(d.lines.length)}، بلا إشعار.${lost}${swap}${resumed}`,
+      text: `✅ ${replace ? 'استُبدل' : 'أُضيف إلى'} جدول ${for_date} — ${countWord(d.lines.length)}، بلا إشعار.${lost}${swap}${resumed}${learnedLine}`,
     };
   }
 
@@ -3187,7 +3285,7 @@ async function publishDraft(
       .eq('batch_id', batch_id);
     return {
       ok: true,
-      text: `✅ ${replace ? 'استُبدل' : 'أُضيف إلى'} جدول ${for_date} — ${countWord(d.lines.length)}، كلُّها مولّداتٌ أو تصدير فلا إشعار.${lost}${swap}${resumed}`,
+      text: `✅ ${replace ? 'استُبدل' : 'أُضيف إلى'} جدول ${for_date} — ${countWord(d.lines.length)}، كلُّها مولّداتٌ أو تصدير فلا إشعار.${lost}${swap}${resumed}${learnedLine}`,
     };
   }
 
@@ -3240,7 +3338,7 @@ async function publishDraft(
   return {
     ok: true,
     text:
-      `✅ ${replace ? 'استُبدل' : 'نُشر'} جدولُ ${esc(productsLabel(d.lines))} — ${countWord(d.lines.length)}.${lost}${swap}${resumed}${NL}` +
+      `✅ ${replace ? 'استُبدل' : 'نُشر'} جدولُ ${esc(productsLabel(d.lines))} — ${countWord(d.lines.length)}.${lost}${swap}${resumed}${learnedLine}${NL}` +
       (sent
         ? `📣 يخرج الإشعارُ إلى ${sent} مشتركاً.`
         : `⚠️ ولم يخرج الإشعار: ${esc(why)}${NL}أعِده بأمر /اشعار.`) +
