@@ -1,0 +1,36 @@
+name: قائمة المحطات
+
+# يُطلب باليد وحدَه، ولا يعمل على دفعة. غرضُه سؤالٌ واحد: أيُّ المحطات مسجّلةٌ
+# في المنصّة؟ — يسأله من يعمل على المستودع وشبكتُه محجوبةٌ عن القاعدة.
+#
+# ولا مُدخَلَ له: الاستعلامُ مكتوبٌ في `scripts/station-lookup.mjs` حرفيّاً.
+# والسجلُّ عامٌّ كالمستودع، فالمطبوعُ ما تعرضه الصفحةُ الرئيسة أصلاً — اسمُ
+# المحطة ومدينتُها ومنتجاتُها المتوفّرة، من المعتمدة وحدَها.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: station-lookup
+  cancel-in-progress: true
+
+env:
+  SUPABASE_PROJECT_REF: snlafcvuoxpxcdbtinsy
+
+jobs:
+  list:
+    name: المحطات المعتمدة
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: قراءة القائمة
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/station-lookup.mjs
