@@ -25,6 +25,7 @@ import {
   pct,
   planOf,
   profileCompletion,
+  WASH,
   type BookingStatus,
   type CarWash,
   type VehicleType,
@@ -428,6 +429,32 @@ export function WashOwnerScreen() {
       </header>
 
       {!asAdmin && <WashDeviceLink linked={!!wash.owner_device} />}
+
+      {/* ── وبابُ البوت ──────────────────────────────────────────────────
+       *
+       *  بوتُ «محطة الغسل» مبنيٌّ ومنشورٌ منذ بنائه، ولم يكن له رابطٌ في أيّ
+       *  شاشة — فصاحبُ المغسلة لا يعرف أنّه موجود. والبوتُ يوصله الحجزَ وهو
+       *  خارج اللوحة، وفيه زرّا التأكيد والإلغاء و«حجوزاتُ اليوم».
+       *
+       *  وهو **قناةٌ ثانيةٌ لا بديلة**: الإشعارُ على الجهاز أسرع، والبوتُ
+       *  يصل من أطفأ الإشعارات أو بدّل هاتفه. فيقع تحت بطاقة الجهاز. */}
+      {!asAdmin && (
+        <a
+          href={`https://t.me/${WASH.bot}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 p-3 active:bg-slate-50"
+        >
+          <span className="text-[22px]" aria-hidden>💬</span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-[13px]">استلم حجوزاتك على تيليجرام</b>
+            <span className="block text-[11.5px] leading-snug text-slate-500">
+              تصلك الحجوزاتُ فور وصولها، وتؤكّدها أو تُلغيها بضغطة — ولو كنتَ خارج اللوحة.
+            </span>
+          </span>
+          <span className="shrink-0 text-[12px] font-bold text-brand-700">افتح</span>
+        </a>
+      )}
       {(() => {
         const pc = profileCompletion(wash, services.length);
         return pc.pct < 100 ? (

@@ -28,6 +28,7 @@ import {
   type WashAd,
   type WashOffer,
   type WashPublic,
+  WASH,
 } from '@/lib/wash';
 import { WashHeader } from './WashHeader';
 import { WashCard } from './WashCard';
@@ -282,7 +283,7 @@ export function WashDirectory() {
       {liveOffers.map(o=>{const base=baseOf(o);const left=offerLeft(o.ends_at);return <article className="wash-offer" key={o.id}><span className="wash-offer-label"><Icon name="tag" size={16}/>{byId.get(o.wash_id)?.name}</span><h3>{o.title}</h3>{o.description&&<p>{o.description}</p>}<div className="wash-offer-price">{o.offer_price!=null?<><strong>{iqd(o.offer_price)}</strong>{base!=null&&base>o.offer_price&&<del>{iqd(base)}</del>}</>:o.discount_pct!=null&&<strong>خصم {pct(o.discount_pct)}</strong>}{left&&<small>{left}</small>}</div><a className="wash-primary" href={`/wash/book/?id=${encodeURIComponent(o.wash_id)}&offer=${encodeURIComponent(o.id)}&service=${encodeURIComponent(o.service_id??'')}`}>استفد من العرض<Icon name="arrow" size={16}/></a></article>})}
       {adOffers.map(a=>{const href=adHref(a);const ext=/^https?:/.test(href);return <article className="wash-offer" key={a.id}>{a.sponsored&&<span className="wash-offer-label">إعلان ممول</span>}<h3>{a.title}</h3>{a.description&&<p>{a.description}</p>}<a href={href} className="wash-primary" target={ext?'_blank':undefined} rel={ext?'noopener noreferrer':undefined}>تفاصيل العرض<Icon name="arrow" size={16}/></a></article>})}</div></section>}
       <section className="wash-partner"><div className="wash-partner-icon"><Icon name="car" size={33}/></div><div><span>لأصحاب المغاسل</span><h2>مغسلتك تستحق أن يكتشفها الجميع.</h2><p>صفحة خاصة، إدارة حجوزات، ووصول أسهل لعملائك.</p></div><a href="/wash/register/">أضف مغسلتك<Icon name="arrow" size={18}/></a></section>
-      <footer className="wash-footer"><span><img src="/wash/logo.png" alt="المغسلة التقنية" /><small>من المحطة التقنية · الأنبار</small></span><a href="/login/">دخول أصحاب المغاسل<Icon name="arrow" size={14}/></a></footer>
+      <footer className="wash-footer"><span><img src="/wash/logo.png" alt="المغسلة التقنية" /><small>من المحطة التقنية · الأنبار</small></span><a href={`https://t.me/${WASH.bot}`} target="_blank" rel="noopener noreferrer">احجز من تيليجرام<Icon name="arrow" size={14}/></a><a href="/login/">دخول أصحاب المغاسل<Icon name="arrow" size={14}/></a></footer>
     </div>
     <nav className="wash-bottom-nav" aria-label="تنقل الموبايل"><button aria-current={!onlyFavs?'page':undefined} onClick={()=>{setOnlyFavs(false);window.scrollTo({top:0,behavior:'smooth'})}}><Icon name="home"/><span>الرئيسية</span></button><button aria-current={onlyFavs?'page':undefined} onClick={favoriteView}><Icon name="heart"/><span>المفضلة</span></button><a href="/wash/mine/"><Icon name="calendar"/><span>حجوزاتي</span></a><a href="/wash/size/"><Icon name="car"/><span>سياراتي</span></a></nav>
     <WashFilterSheet open={sheet} onClose={()=>setSheet(false)} value={f} onApply={setF} cities={cities} kinds={kinds}/>
