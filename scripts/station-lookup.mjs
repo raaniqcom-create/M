@@ -113,6 +113,8 @@ const DETAIL = `
 //
 // و`channel` في `alerts` يقول من أين اشترك، و`platform` في `device_tokens`
 // يقول على أيّ جهازٍ يستقبل. ومجمَّعٌ كلُّه — لا عنوانَ ولا رقم.
+const PLAT = `select platform_stats() as j`;
+
 const USERS = `
   select 'اشتراكات/' || coalesce(channel, '—') as kind, count(distinct address)::int as n
     from alerts group by channel
@@ -153,8 +155,9 @@ let washes;
 let bot;
 let detail;
 let users;
+let plat;
 try {
-  [rows, washes, bot, detail, users] = await Promise.all([ask(QUERY), ask(WASHES), ask(BOT), ask(DETAIL), ask(USERS)]);
+  [rows, washes, bot, detail, users, plat] = await Promise.all([ask(QUERY), ask(WASHES), ask(BOT), ask(DETAIL), ask(USERS), ask(PLAT)]);
 } catch (e) {
   const why = `تعذّر الاستعلام — ${e instanceof Error ? e.message : String(e)}\n`;
   console.error(why);
@@ -193,7 +196,7 @@ const body =
     .join('\n') +
   '\n\n— مَن يستعمل المنصّة —\n' +
   users.map((u) => `${String(u.n).padStart(8)} · ${u.kind}`).join('\n') +
-  '\n';
+  `\n\n— أرقامُ الصفحة التعريفيّة (platform_stats) —\n${JSON.stringify(plat[0]?.j ?? null)}\n`;
 console.log(body);
 
 // ── والنتيجةُ تُكتب ملفّاً، لا تُترك في السجلّ وحدَه ──────────────────────
