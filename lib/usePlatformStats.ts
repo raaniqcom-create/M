@@ -8,6 +8,8 @@ export interface PlatformStats {
   subscribers: number;
   cities: number;
   washes: number;
+  /** أجهزةٌ فتحت التطبيقَ اليوم — واحدةٌ لكلّ جهاز، بتوقيت بغداد. */
+  appsToday: number;
 }
 
 /** أرقامُ المنصّة الحقيقيّة — من القاعدة، لا مكتوبةً في مكوّن.

@@ -28,12 +28,12 @@ import { AppStoreBadge, PlayBadge } from './StoreBadges';
  *
  *  ── والأرقامُ حيّةٌ لا مكتوبة ────────────────────────────────────────────
  *
- *  الزياراتُ والمتصلون من `useSiteStats`، وبقيّةُ الأرقام من `platform_stats`
- *  في القاعدة. وعددٌ ثابتٌ في مكوّنٍ يشيخ في أسبوعٍ ويصير كذبةً لا يعلم بها
+ *  الزياراتُ من `useSiteStats`، وبقيّةُ الأرقام — ومنها «استخدموا التطبيق
+ *  اليوم» — من `platform_stats` في القاعدة. وعددٌ ثابتٌ في مكوّنٍ يشيخ في أسبوعٍ ويصير كذبةً لا يعلم بها
  *  أحد — وهذه الصفحةُ تُقنع صاحبَ محطةٍ أو معلِناً، ورقمٌ كاذبٌ فيها أسوأُ من
  *  لا رقم. فما لم يصل يُخفى سطرُه ولا يُعرض صفراً. */
 export function Landing() {
-  const { visits, online } = useSiteStats();
+  const { visits } = useSiteStats();
   const stats = usePlatformStats();
 
   return (
@@ -68,14 +68,24 @@ export function Landing() {
           وأنت تختار مدينتك ونوع وقودك مرّةً واحدة، فيصلك إشعارٌ فور توفّره.
         </p>
 
-        {/* المتصلون الآن: أقوى ما في الصفحة — دليلٌ حيٌّ أنّ للمنصّة ناساً. */}
+        {/* ── «استخدموا التطبيق اليوم» بدل «متصلٌ الآن» ─────────────────
+          *
+          * «المتصلون الآن» عددُ نوافذِ الويب المفتوحةِ هذه اللحظة. وقد صارت
+          * هذه الصفحةُ تعريفيّةً لا يجلس فيها أحد، فالرقمُ يقف عند واحد —
+          * ورقمٌ يقول «١» في صفحةٍ تُقنع بأنّ للمنصّة ناساً يعمل ضدّ نفسه.
+          *
+          * والنقطةُ النابضةُ تبقى: العددُ **اليومَ**، حيٌّ يتغيّر، لا مجموعٌ
+          * ساكنٌ منذ الانطلاق.
+          *
+          * وحتى يصل يُعرض «—» لا صفرٌ: صفرٌ يُقرأ خبراً — «لا أحدَ استعمله
+          * اليوم» — وهو أسوأُ ما تقوله صفحةٌ غرضُها الإقناع. */}
         <div className="mt-5 grid grid-cols-2 gap-2">
           <div className="rounded-2xl bg-white/15 py-3">
             <p className="flex items-center justify-center gap-1.5 text-2xl font-black leading-none tabular-nums">
               <span className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-white" />
-              {num(online)}
+              {num(stats?.appsToday || null)}
             </p>
-            <p className="mt-1 text-[11px] font-bold text-white/80">متصلٌ الآن</p>
+            <p className="mt-1 text-[11px] font-bold text-white/80">استخدموا التطبيق اليوم</p>
           </div>
           <div className="rounded-2xl bg-white/15 py-3">
             <p className="text-2xl font-black leading-none tabular-nums">{num(visits)}</p>

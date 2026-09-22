@@ -120,4 +120,41 @@ ok('وفي الرأس الشعارُ الأصليُّ لا أيقونةُ مضخ
   assert.equal(/icon-512/.test(head), false, 'نسخةٌ ثقيلةٌ لموضعٍ صغير');
 });
 
+// «بدل متصل الآن في الموقع: استخدموا التطبيق اليوم» — و«المتصلون الآن» عددُ
+// نوافذِ الويب المفتوحة، وقد صارت الصفحةُ تعريفيّةً لا يجلس فيها أحد فيقف
+// الرقمُ عند واحد. ورقمٌ يقول «١» في صفحةٍ تُقنع يعمل ضدّ نفسه.
+ok('و«استخدموا التطبيق اليوم» بدل «متصلٌ الآن»', () => {
+  // والفحصُ على الوسم: التعليقُ يذكر «متصلٌ الآن» ليُعرف لماذا استُبدل.
+  const markup = land.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+  assert.match(markup, /استخدموا التطبيق اليوم/);
+  assert.equal(/متصل/.test(markup), false, 'عدّادُ المتصلين عاد');
+  assert.equal(/\bonline\b/.test(markup), false, 'بقيت قراءةُ `online` بلا استعمال');
+  // و«—» لا صفرٌ حتى يصل: صفرٌ يُقرأ «لا أحدَ استعمله اليوم».
+  assert.match(land, /num\(stats\?\.appsToday \|\| null\)/, 'يُعرض صفرٌ قبل الوصول');
+});
+
+// والتطبيقُ وحدَه يعدّ: لو عدّت الصفحةُ زوّارَها لقالت إنّهم مستعملو تطبيق.
+ok('ولا يعدّ إلّا التطبيق، مرّةً في اليوم', () => {
+  const hook = readFileSync(new URL('../lib/useSiteStats.ts', import.meta.url), 'utf8');
+  assert.match(hook, /if \(!native\) return;/, 'الويبُ يدخل العدّاد');
+  assert.match(hook, /rpc\('bump_app_open'\)/);
+  assert.match(hook, /localStorage\.getItem\(APP_DAY\) === today/, 'يُعدّ كلَّ فتحة');
+  // واليومُ بتوقيت بغداد: `toISOString` تقلبه التاسعةَ مساءً عندنا.
+  assert.match(hook, /timeZone: 'Asia\/Baghdad'/);
+  assert.equal(/APP_DAY[\s\S]{0,200}toISOString/.test(hook), false, 'اليومُ بـUTC');
+
+  const mig = readFileSync(
+    new URL('../supabase/migrations/20261011_app_opens.sql', import.meta.url),
+    'utf8'
+  );
+  assert.match(mig, /now\(\) at time zone 'Asia\/Baghdad'/);
+  assert.match(mig, /grant execute on function public\.bump_app_open\(\) to anon/);
+  // ولا سياسةَ على الجدول: الدالّتان وحدَهما تكتبان وتقرآن.
+  assert.match(mig, /alter table public\.app_opens enable row level security/);
+  assert.equal(/create policy.*app_opens/.test(mig), false, 'فُتح الجدولُ للقراءة المباشرة');
+  // و`platform_stats` تُعاد كتابتُها هنا: تحريرُ هجرةٍ مسجَّلةٍ لا يفعل شيئاً.
+  assert.match(mig, /create or replace function public\.platform_stats/);
+  assert.match(mig, /'appsToday'/);
+});
+
 console.log(`\n${n} فحصاً — كلُّها خضراء.`);

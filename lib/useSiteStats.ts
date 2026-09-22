@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { randomId } from './uid';
+import { useNativeApp } from './useNativeApp';
 
 // Every entry counts — the number is there to show station owners that the
 // platform has real traffic. The only guard is against a stuck refresh loop
@@ -10,9 +11,39 @@ import { randomId } from './uid';
 const LAST_COUNTED = 'visit-counted-at';
 const MIN_GAP_MS = 10_000;
 
+/** ── «استخدموا التطبيق اليوم» ─────────────────────────────────────────────
+ *
+ *  عدّادٌ منفصلٌ عن الزيارات، **للتطبيق وحدَه**، **مرّةً لكلّ جهازٍ في اليوم**.
+ *
+ *  والفرقُ عن `visits` مقصود: تلك تعدّ كلَّ فتحةٍ لأيّ سطحٍ — ومنها فتحاتُ
+ *  الصفحة التعريفيّة نفسِها. ولو عُدّت هنا لقالت الصفحةُ عن زوّارها إنّهم
+ *  مستعملو تطبيق، وهي تحصي نفسَها.
+ *
+ *  واليومُ بتوقيت بغداد لا `toISOString`: الأخيرةُ تُقلب اليومَ الساعةَ
+ *  التاسعةَ مساءً بتوقيتنا، فيُعاد العدُّ وأهلُ الأنبار في أوّل سهرتهم.
+ *  (العلّةُ نفسُها التي وقعت في `isExpectedLate`، وأُصلحت أمس.) */
+const APP_DAY = 'app-open-day';
+const bgdDay = () =>
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Baghdad' });
+
 export function useSiteStats() {
   const [visits, setVisits] = useState<number | null>(null);
   const [online, setOnline] = useState(1);
+  const native = useNativeApp();
+
+  // ويُنادى في أثرٍ مستقلّ: `native` تُحسم بعد الترطيب، والأثرُ الأكبرُ أدناه
+  // يجري مرّةً واحدةً عند التركيب فلا يراها.
+  useEffect(() => {
+    if (!native) return;
+    const today = bgdDay();
+    try {
+      if (localStorage.getItem(APP_DAY) === today) return;
+      localStorage.setItem(APP_DAY, today);
+    } catch {
+      // تصفّحٌ خاصّ: يُعدّ ولا يُحفظ — فتحةٌ زائدةٌ أهونُ من عدّادٍ لا يعمل.
+    }
+    void Promise.resolve(supabase.rpc('bump_app_open')).catch(() => {});
+  }, [native]);
 
   useEffect(() => {
     const last = Number(localStorage.getItem(LAST_COUNTED) ?? 0);
