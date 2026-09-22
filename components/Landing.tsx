@@ -40,9 +40,27 @@ export function Landing() {
     <main className="mx-auto max-w-md px-4 pb-12">
       {/* ── الرأس ─────────────────────────────────────────────────────── */}
       <header className="rounded-b-3xl bg-gradient-to-b from-brand-700 to-brand px-5 pb-7 pt-9 text-center text-white shadow-lift">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15">
-          <FuelIcon className="h-9 w-9" />
-        </span>
+        {/* شعارُ المنصّة الحقيقيُّ — لا أيقونةُ مضخّةٍ عامّة.
+          *
+          * «هنا ضع شعار المحطة التقنية الأصلي» — صاحبُ المنصّة. والأيقونةُ
+          * العامّةُ تقول «وقود»، والشعارُ يقول **«هذه هي»** — وهو ما يعرفه
+          * الناسُ من أيقونة التطبيق على هواتفهم وشاشة البدء، فتتّصل الصفحةُ
+          * بما رأوه قبلها.
+          *
+          * و`icon-192` لا `icon-512`: ستّةٌ وستّون كيلوبايت مقابل تسعةٍ
+          * وثلاثين وثلاثمئة، وهو يُعرض في ثمانين بكسلاً — والصفحةُ أوّلُ ما
+          * يُفتح على بيانات هاتفٍ عراقيّ. وهو المستعملُ في سبعة مواضعَ أخرى
+          * من الموقع، فيأتي من الخزن جاهزاً في أكثر الفتحات.
+          *
+          * و`alt` فارغةٌ عمداً: الاسمُ مكتوبٌ في العنوان تحته، ووصفُه هنا
+          * يجعل قارئَ الشاشة يقوله مرّتين. */}
+        <img
+          src="/icons/icon-192.png"
+          alt=""
+          width={80}
+          height={80}
+          className="mx-auto h-20 w-20 rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,.22)]"
+        />
         <h1 className="mt-3 text-2xl font-extrabold">المحطة التقنية</h1>
         <p className="mt-1 text-sm font-bold text-white/90">التقنية حق للجميع</p>
         <p className="mx-auto mt-3 max-w-xs text-[13px] leading-relaxed text-white/85">
