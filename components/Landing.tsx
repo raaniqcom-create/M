@@ -1,19 +1,11 @@
 'use client';
 
 import { num } from '@/lib/num';
-import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/stores';
 import { usePlatformStats } from '@/lib/usePlatformStats';
 import { useSiteStats } from '@/lib/useSiteStats';
 import { WASH } from '@/lib/wash';
-import {
-  AndroidIcon,
-  AppleIcon,
-  CarIcon,
-  FuelIcon,
-  MapPinIcon,
-  MessageIcon,
-  StoreIcon,
-} from './icons';
+import { CarIcon, FuelIcon, MessageIcon, StoreIcon } from './icons';
+import { AppStoreBadge, PlayBadge } from './StoreBadges';
 
 /** الصفحةُ التعريفيّة — ما يراه زائرُ muhta.online على الويب.
  *
@@ -27,11 +19,12 @@ import {
  *  أجهزةِ ويبٍ للإشعارات، و٧٠٢ مشتركاً على الويب من ١٩٬٥٩٣. فالويبُ ليس
  *  جمهورَ المنصّة، وهو يصلح بوّابةً تسوّق للتطبيق أكثرَ ممّا يصلح تطبيقاً ثانياً.
  *
- *  ── وبابٌ يبقى مفتوحاً ───────────────────────────────────────────────────
+ *  ── ولا بابَ منها إلى التطبيق ────────────────────────────────────────────
  *
- *  «كلُّ زائر» لا تعني «لا مدخل»: زرُّ «تصفّح المحطات الآن» يفتح التطبيقَ في
- *  المتصفّح نفسِه. وحجبُه يقطع الخدمةَ عن سبعمئةِ مشتركٍ لا حاجةَ إلى قطعها،
- *  وعمّن فُتح له رابطٌ ولا يريد تحميلَ شيء.
+ *  كان فيها زرٌّ يفتح التطبيقَ في المتصفّح، فأُلغي بطلبٍ صريح: «أريد أوجّه
+ *  الناسَ على تحميل التطبيق». وثمنُه معلومٌ وقيل — سبعمئةٌ وشتّة مشتركين على
+ *  الويب يفقدون مدخلَهم من هنا. ولا يُغلق البابُ كلُّه: `?app=1` و`?view`
+ *  يدخلان، والروابطُ العميقة (`/schedule`، `/station/…`) تعمل كما هي.
  *
  *  ── والأرقامُ حيّةٌ لا مكتوبة ────────────────────────────────────────────
  *
@@ -39,7 +32,7 @@ import {
  *  في القاعدة. وعددٌ ثابتٌ في مكوّنٍ يشيخ في أسبوعٍ ويصير كذبةً لا يعلم بها
  *  أحد — وهذه الصفحةُ تُقنع صاحبَ محطةٍ أو معلِناً، ورقمٌ كاذبٌ فيها أسوأُ من
  *  لا رقم. فما لم يصل يُخفى سطرُه ولا يُعرض صفراً. */
-export function Landing({ onEnter }: { onEnter: () => void }) {
+export function Landing() {
   const { visits, online } = useSiteStats();
   const stats = usePlatformStats();
 
@@ -100,40 +93,22 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
         <p className="mt-1 text-center text-xs text-slate-500">
           مجاناً — بدون حساب، وبدون إعلانات مزعجة
         </p>
-        <div className="mt-4 space-y-2.5">
-          <a
-            href={PLAY_STORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5"
-          >
-            <AndroidIcon className="h-7 w-7 shrink-0 text-brand" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold">أندرويد</span>
-              <span className="block text-[11px] text-slate-500">من Google Play</span>
-            </span>
-            <span className="btn-primary shrink-0 px-4 py-2 text-xs">تحميل</span>
-          </a>
-          <a
-            href={APP_STORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5"
-          >
-            <AppleIcon className="h-7 w-7 shrink-0 text-brand" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold">آيفون وآيباد</span>
-              <span className="block text-[11px] text-slate-500">من App Store</span>
-            </span>
-            <span className="btn-primary shrink-0 px-4 py-2 text-xs">تحميل</span>
-          </a>
+        {/* الشارتانِ بشعاري المتجرين الحقيقيّين — انظر `StoreBadges`. */}
+        <div className="mt-4 flex gap-2.5">
+          <PlayBadge />
+          <AppStoreBadge />
         </div>
 
-        {/* والبابُ إلى التطبيق في المتصفّح يبقى مفتوحاً — انظر رأسَ الملفّ. */}
-        <button type="button" onClick={onEnter} className="btn-ghost mt-3 w-full">
-          <MapPinIcon className="h-4 w-4" />
-          تصفّح المحطات الآن بلا تحميل
-        </button>
+        {/* ── ولا بابَ إلى التطبيق في المتصفّح ─────────────────────────────
+          *
+          * كان هنا زرُّ «تصفّح المحطات الآن بلا تحميل». وأُلغي بطلبٍ صريح:
+          * «هذه الميزة ألغِها، أريد أوجّه الناسَ على تحميل التطبيق».
+          *
+          * وثمنُه معلومٌ وقيل: سبعمئةٌ وشتّة مشتركين على الويب يفقدون مدخلَهم
+          * من الصفحة الرئيسة. ولا يُغلق البابُ كلُّه — `?app=1` و`?view`
+          * يدخلان، والروابطُ العميقة (`/schedule`، `/station/…`، `/dori`)
+          * تعمل كما هي — لكنّ الصفحةَ لا تدلّ عليه.
+          */}
       </section>
 
       {/* ── بوتا تيليجرام ────────────────────────────────────────────── */}

@@ -138,6 +138,15 @@ Deno.serve(async (req) => {
     : 45;
   // Where the tap lands. Defaults to the home page, as before.
   const url = typeof body?.url === 'string' && body.url.startsWith('/') ? body.url : '/';
+  /** التطبيقاتُ وحدَها — لا دفعَ ويب.
+   *
+   *  «لا أريد إشعارَ الجدول يظهر على المتصفّح، فقط بداخل التطبيق» — صاحبُ
+   *  المنصّة. وصار موقعُ الويب صفحةً تعريفيّةً تدعو إلى التحميل، فإشعارٌ
+   *  يصل متصفّحاً ونصُّه «افتح التطبيق لترى القائمة» يَعِد بما لا يُعطيه.
+   *
+   *  والافتراضُ `false`: كلُّ نداءٍ لا يمرّرها يبقى كما كان — إعلاناتُ
+   *  المحطات وإعلاناتُ المنصّة تصل الويبَ كما تصل دائماً. */
+  const appsOnly = body?.apps === true;
   // Optional targeting. Without it this stays the broadcast it has always been.
   const cities: string[] = Array.isArray(body?.cities)
     ? body.cities.filter((c: unknown) => typeof c === 'string' && c.trim()).slice(0, 40)
@@ -382,6 +391,10 @@ Deno.serve(async (req) => {
         results.errors.push(String(e).slice(0, 70));
       }
   });
+
+  // ويُفرَّغ بعد الجمع لا قبله: الجمعُ في موضعين (فرعُ المدن وفرعُ الكلّ)،
+  // وحارسٌ في كلٍّ منهما يُنسى أحدُهما. وسطرٌ واحدٌ هنا يغلق البابَ كلَّه.
+  if (appsOnly) web.clear();
 
   if (web.size) {
     webpush.setVapidDetails(

@@ -18,11 +18,11 @@ const cap = readFileSync(new URL('../capacitor.config.json', import.meta.url), '
 // لتحميل ما في أيديهم. وقد فُحص في متصفّحٍ بـuseNativeApp مثبَّتةً على true.
 ok('لا ترحيبَ داخل التطبيق — وهو شرطُ سلامة', () => {
   assert.match(cap, /"url":\s*"https:\/\/muhta\.online"/, 'التطبيقُ لم يعد يفتح الموقع — يُراجَع هذا الفحص');
-  assert.match(page, /if \(!native && webFirst && !entered\)/, 'الشرطُ لا يبدأ بـ!native');
+  assert.match(page, /if \(!native && webFirst\)/, 'الشرطُ لا يبدأ بـ!native');
   assert.match(page, /const native = useNativeApp\(\)/);
   // ويسبق الشرطَ في الترتيب: قراءةُ `native` بعد الرسم لا تنفع.
   assert.ok(
-    page.indexOf('const native = useNativeApp()') < page.indexOf('if (!native && webFirst'),
+    page.indexOf('const native = useNativeApp()') < page.indexOf('if (!native && webFirst)'),
     '`native` تُقرأ بعد الحارس'
   );
 });
@@ -32,12 +32,37 @@ ok('وكلُّ زائرِ ويبٍ يراها', () => {
   assert.equal(/first-?visit|seen-?landing/.test(page), false, 'أُضيف شرطُ «أوّل مرّة»');
 });
 
-// و«كلُّ زائر» لا تعني «لا مدخل»: حجبُه يقطع الخدمةَ عن ٧٠٢ مشتركٍ على الويب.
-ok('والبابُ إلى التطبيق يبقى مفتوحاً', () => {
-  assert.match(land, /onEnter\}/, 'لا زرَّ دخول');
-  assert.match(land, /تصفّح المحطات الآن بلا تحميل/);
-  assert.match(page, /searchParams\.set\('app', '1'\)/, 'الدخولُ لا يُكتب في الرابط');
-  assert.match(page, /q\.has\('app'\)/, 'الرابطُ لا يُقرأ عند الفتح — فالتحديثُ يُخرجه');
+// «هذه الميزة ألغِها، أريد أوجّه الناسَ على تحميل التطبيق» — وثمنُه معلومٌ
+// وقيل: سبعمئةٌ وشتّة مشتركين على الويب يفقدون مدخلَهم من الصفحة.
+ok('ولا زرَّ تصفّحٍ في الصفحة', () => {
+  // والفحصُ على الوسم لا على الملفّ: التعليقُ يذكر الزرَّ عمداً ليُعرف لماذا
+  // أُلغي — ومن حذف التعليقَ حذف السببَ معه.
+  const markup = land.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+  assert.equal(/تصفّح المحطات/.test(markup), false, 'الزرُّ عاد');
+  assert.equal(/onEnter/.test(markup), false, 'بقيت بقيّةُ الزرّ');
+  assert.match(page, /return <Landing \/>;/);
+});
+
+// ولا يُغلق البابُ كلُّه: مدخلٌ يدويٌّ يبقى، والروابطُ العميقةُ تعمل.
+ok('والمدخلُ اليدويُّ باقٍ', () => {
+  assert.match(page, /q\.has\('app'\)/, '`?app` لا يُقرأ — فلا مدخلَ إطلاقاً');
+  assert.match(page, /q\.has\('view'\)/);
+});
+
+// «ضع شعاراً حقيقيّاً لجوجل بلاي وآيفون» — والأيقونةُ العامّةُ تقول «أندرويد»
+// ولا تقول «هذا تطبيقٌ منشورٌ في المتجر»، وتلك هي الرسالةُ كلُّها هنا.
+ok('وشعارا المتجرين حقيقيّان', () => {
+  const badges = readFileSync(new URL('../components/StoreBadges.tsx', import.meta.url), 'utf8');
+  assert.match(land, /<PlayBadge \/>/);
+  assert.match(land, /<AppStoreBadge \/>/);
+  assert.equal(/AndroidIcon|AppleIcon/.test(land), false, 'ما زالت الأيقونةُ العامّة');
+  // مثلّثُ Play بألوانه الأربعة — لا شكلٌ أحاديُّ اللون.
+  for (const c of ['#00c3ff', '#00d365', '#ff3a44', '#ffd500'])
+    assert.ok(badges.includes(c), `لونٌ ناقصٌ من شعار Play: ${c}`);
+  assert.match(badges, /Google Play/);
+  assert.match(badges, /App&nbsp;Store/);
+  // ولا صورةٌ تُجلب من خادمٍ آخر: الموقعُ تصديرٌ ساكن، والربطُ الساخنُ يسقط.
+  assert.equal(/<img|https?:\/\/[^"']*\.(png|svg)/.test(badges), false, 'أصلٌ يُجلب من الخارج');
 });
 
 // ومخرجُ الإدارة والمالك المعروف (`?view`) لا يُكسر، ومن معه جلسةٌ محفوظةٌ
@@ -69,8 +94,11 @@ ok('ولا يُعرض صفرٌ قبل وصول الأرقام', () => {
 });
 
 ok('وفيها ما طُلب: تحميلٌ وبوتانِ وبابُ الملّاك', () => {
-  assert.match(land, /PLAY_STORE_URL/);
-  assert.match(land, /APP_STORE_URL/);
+  // والرابطانِ في `StoreBadges` بعد نقل الشارتين — مصدرُهما `lib/stores` وحدَه.
+  const badges = readFileSync(new URL('../components/StoreBadges.tsx', import.meta.url), 'utf8');
+  assert.match(badges, /PLAY_STORE_URL/);
+  assert.match(badges, /APP_STORE_URL/);
+  assert.match(badges, /from '@\/lib\/stores'/, 'الرابطانِ مكتوبانِ بيدهما');
   assert.match(land, /muhtaonlinebot/);
   assert.match(land, /\$\{WASH\.bot\}/, 'بوتُ المغاسل مكتوبٌ بيده');
   assert.match(land, /href="\/register\/"/);

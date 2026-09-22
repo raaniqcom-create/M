@@ -68,6 +68,8 @@ export function ScheduleNoticeAdmin() {
         title: title.trim().slice(0, 64),
         body: pushBody(body.trim(), null).slice(0, 178),
         url: '/schedule',
+        // وإلى التطبيقات وحدَها، كإشعار الجدول الرسميّ — انظر `_shared/alert.ts`.
+        apps: true,
       });
       if (!r.ok) {
         setBusy(null);

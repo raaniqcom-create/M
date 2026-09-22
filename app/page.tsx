@@ -190,10 +190,9 @@ export default function HomePage() {
   //
   // و`entered` تُقرأ متزامنةً كـ`holding`: لقطةُ الخادم `false` تطابق
   // التصديرَ الساكن فلا يختلف الترطيب. وتصير `true` بثلاثة:
-  //   · `?app` في الرابط — زرُّ «تصفّح المحطات» يضعه، فالتحديثُ لا يُخرجه.
+  //   · `?app` في الرابط — مدخلٌ يدويٌّ يبقى بعد إلغاء زرِّ «تصفّح المحطات».
   //   · `?view` — مخرجُ الإدارة والمالك المعروف، لا يُكسر.
   //   · جلسةٌ محفوظة — صاحبُ محطةٍ يفتح الموقعَ يريد لوحتَه لا إعلاناً.
-  const [entered, setEntered] = useState(false);
   const webFirst = useSyncExternalStore(
     () => () => {},
     () => {
@@ -664,22 +663,8 @@ export default function HomePage() {
 
   // بعد الخطّافات كلِّها — وقبل حارس `holding`، لأنّ زائرَ الويب لا جلسةَ له
   // فلا ينتظر حسمَ دور. والتطبيقُ مستثنًى: انظر أعلاه.
-  if (!native && webFirst && !entered) {
-    return (
-      <Landing
-        onEnter={() => {
-          setEntered(true);
-          // والرابطُ يُكتب كي لا يُخرجه التحديثُ أو زرُّ الرجوع من التطبيق.
-          try {
-            const u = new URL(window.location.href);
-            u.searchParams.set('app', '1');
-            window.history.replaceState(null, '', u);
-          } catch {
-            /* متصفّحٌ قديم — الدخولُ قائمٌ على كلّ حال */
-          }
-        }}
-      />
-    );
+  if (!native && webFirst) {
+    return <Landing />;
   }
 
   // وتبقى الدوّارةُ حتى ينقلَه التحويلُ أعلاه — ومن معه جلسةٌ ولا لوحةَ له
