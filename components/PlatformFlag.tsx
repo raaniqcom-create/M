@@ -3,6 +3,9 @@
 import { useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 
+/** مفتاحُ المعاينة في الخزن المحلّيّ — عرضٌ لا صلاحيّة. */
+const PREVIEW_KEY = 'muhta-glass';
+
 /** يضع `data-platform` و`data-glass` على `<html>` — تقرأ الثانيةَ أنماطُ
  *  الزجاج في `globals.css`.
  *
@@ -36,12 +39,20 @@ import { supabase } from '@/lib/supabase';
  *  دخولاً أصلاً — لا حسابَ للمستخدم العاديّ — فالخروجُ يقع عندهم قبل أيّ
  *  نداء. ولا يبقى إلّا أصحابُ المحطات والمدير: استعلامُ عمودٍ واحد.
  *
- *  ── ومفتاحُ معاينةٍ في المتصفّح ──────────────────────────────────────────
+ *  ── ومفتاحُ معاينةٍ في المتصفّح، **يبقى** ────────────────────────────────
  *
  *  `?glass=1` يُشغّل النمطَ في أيّ متصفّح — للمدير أيضاً، لا لكلّ من عرف
  *  الرابط. وبلا هذا لا تُرى النتيجةُ إلّا بعد بناءِ نسخةِ آيفون ورفعِها إلى
- *  المتجر ومراجعتِها — أيّامٌ بين كلّ تعديلٍ ورؤيته. وهو مفتاحُ عرضٍ لا غير:
- *  لا يكتب شيئاً ولا يفتح باباً. */
+ *  المتجر ومراجعتِها — أيّامٌ بين كلّ تعديلٍ ورؤيته.
+ *
+ *  **ولا يُقرأ من الرابط وحدَه.** المديرُ الذي يفتح `/?glass=1` تنقله
+ *  `homeFor` إلى `/admin` بـ`router.replace` — والاستبدالُ **يُسقط
+ *  الاستعلام**. فلو كان المفتاحُ في الرابط فقط لَضاع بعد ثانية، ولَصار
+ *  كلُّ تنقّلٍ داخل التطبيق يُطفئ المعاينة. فيُكتب في الخزن المحلّيّ ويُقرأ
+ *  منه: `?glass=1` يُشعله و`?glass=0` يُطفئه، وما بينهما يبقى.
+ *
+ *  وهو مفتاحُ عرضٍ لا غير: لا يكتب في القاعدة شيئاً ولا يفتح باباً — ومن
+ *  أشعله وليس مديراً لا يرى شيئاً. */
 export function PlatformFlag() {
   useEffect(() => {
     let alive = true;
@@ -51,12 +62,17 @@ export function PlatformFlag() {
     const platform = cap?.getPlatform?.() ?? 'web';
     root.dataset.platform = platform;
 
-    let wants = platform === 'ios';
+    let preview = false;
     try {
-      if (new URLSearchParams(window.location.search).get('glass') === '1') wants = true;
+      const asked = new URLSearchParams(window.location.search).get('glass');
+      if (asked === '1') localStorage.setItem(PREVIEW_KEY, '1');
+      else if (asked === '0') localStorage.removeItem(PREVIEW_KEY);
+      preview = localStorage.getItem(PREVIEW_KEY) === '1';
     } catch {
-      /* رابطٌ غريب */
+      /* رابطٌ غريب، أو خزنٌ ممنوع في تصفّحٍ خاصّ */
     }
+
+    const wants = platform === 'ios' || preview;
     if (!wants) return;
 
     (async () => {
