@@ -4,6 +4,7 @@ import './globals.css';
 import { Maintenance } from '@/components/Maintenance';
 import { SiteNotice } from '@/components/SiteNotice';
 import { TomorrowScreen } from '@/components/TomorrowScreen';
+import { PlatformFlag } from '@/components/PlatformFlag';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import { NativePush } from '@/components/NativePush';
 import { PullToRefresh } from '@/components/PullToRefresh';
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ar" dir="rtl" className={tajawal.variable}>
       <body className="min-h-screen bg-gray-50 font-sans text-gray-900 antialiased">
+        <PlatformFlag />
         <ServiceWorkerRegister />
         <NativePush />
         <PullToRefresh />

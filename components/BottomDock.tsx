@@ -53,8 +53,10 @@ export function BottomDock({
 
   const mapActive = view === 'map' && !near;
 
+  // `dock`: مِقبضٌ لأنماط الزجاج على آيفون — انظر `globals.css`. وهو أصدقُ
+  // سطحٍ له في المنصّة: يطفو فوق القائمة وهي تمرّ تحته، فيُظهر ما خلفه فعلاً.
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white shadow-[0_-4px_20px_rgba(0,0,0,.07)]">
+    <nav className="dock fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white shadow-[0_-4px_20px_rgba(0,0,0,.07)]">
       <div className="mx-auto grid max-w-md grid-cols-5 overflow-visible">
         <Tab label="بحث وفلاتر" onClick={onSearch}>
           <SearchIcon className="h-5 w-5" />

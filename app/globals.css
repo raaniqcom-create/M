@@ -610,3 +610,107 @@
 @media (prefers-reduced-motion: reduce) {
   .wash-count { animation: none; }
 }
+
+/* ── الزجاجُ السائل — آيفون وحدَه ─────────────────────────────────────────
+ *
+ *  «أريد الآيفون يتبدّل بالأزرار الزجاجيّة» — صاحبُ المنصّة، ٢٣ أيلول.
+ *
+ *  وذكر حزمةَ `liquid_glass_widgets`، وهي حزمةُ Flutter (pub.dev). والمنصّةُ
+ *  ليست Flutter: موقعٌ Next.js يفتحه غلافُ Capacitor في نافذةِ ويب — فلا
+ *  حزمةَ من ذلك النوع تُركَّب هنا. والأثرُ نفسُه يُبنى بـCSS، وهو ما دونه.
+ *
+ *  ── وما الذي يصنع الزجاج ────────────────────────────────────────────────
+ *
+ *  ثلاثةٌ معاً، وأيُّ واحدٍ وحدَه يبدو رخيصاً:
+ *
+ *    ١) **ضبابُ ما خلفه** (`backdrop-filter`) مع رفعِ التشبّع — فالزجاجُ
+ *       يُظهر ما وراءه مشوَّشاً وأغنى لوناً، لا لوناً شفّافاً مسطّحاً.
+ *    ٢) **حافّةٌ مضيئة**: خطٌّ أبيضُ داخليٌّ في الأعلى وآخرُ داكنٌ في الأسفل —
+ *       وهو ما يُقرأ «سُمْكاً»، والعينُ تصدّقه قبل أن تفكّر.
+ *    ٣) **ظلٌّ بعيدٌ ناعم** يرفعه عن السطح.
+ *
+ *  ── ومن أطفأ الشفافيّةَ في جهازه ───────────────────────────────────────
+ *
+ *  آيفون فيه «تقليل الشفافيّة» لمن يصعب عليه قراءةُ نصٍّ فوق ضباب.
+ *  `prefers-reduced-transparency` تحترمه: يعود الزرُّ صُلباً كما كان. وهو
+ *  إعدادٌ يستعمله أصحابُ ضعف البصر، وتجاهلُه يجعل التطبيقَ غيرَ مقروءٍ لهم.
+ *
+ *  ── ولحساب الإدارة وحدَه اليوم ─────────────────────────────────────────
+ *
+ *  «اعرضها لحساب الإدارة فقط» — فالسمةُ `data-glass` لا تُكتب إلّا لمن دورُه
+ *  `admin` (انظر `components/PlatformFlag.tsx`). و`data-platform` تبقى كما
+ *  هي للجميع: خبرٌ عن الجهاز لا بوّابةُ مظهر. ويوم يُعمَّم الزجاجُ يُنزع
+ *  شرطُ الدور من هناك وحدَه، ولا يُمسّ حرفٌ من هذا الملفّ.
+ *
+ *  والمعاينةُ في أيّ متصفّح: أضف `?glass=1` إلى الرابط — لحساب الإدارة أيضاً.
+ */
+:root[data-glass='on'] {
+  --glass-tint: rgba(255, 255, 255, 0.55);
+  --glass-rim: rgba(255, 255, 255, 0.7);
+  --glass-blur: blur(20px) saturate(180%);
+}
+
+/* الزرُّ الأساسيُّ: زجاجٌ مصبوغٌ بلون المنصّة لا أبيضُ شفّاف.
+   والصبغةُ كثيفةٌ عمداً (٠٫٨٢): النصُّ أبيضُ فوقها، وزجاجٌ أرقُّ يجعله
+   غيرَ مقروءٍ فوق بطاقةٍ بيضاء — وهو أكثرُ ما تحته في هذه المنصّة. */
+:root[data-glass='on'] .btn-primary {
+  background-color: rgb(22 163 74 / 0.82);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 8px 22px rgba(13, 90, 47, 0.28);
+}
+:root[data-glass='on'] .btn-primary:active {
+  background-color: rgb(22 163 74 / 0.92);
+}
+
+/* والثانويُّ زجاجٌ صافٍ: هو الذي يُظهر ما خلفه فعلاً. */
+:root[data-glass='on'] .btn-ghost {
+  background-color: var(--glass-tint);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-rim);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 6px 18px rgba(15, 23, 42, 0.1);
+}
+:root[data-glass='on'] .btn-ghost:active {
+  background-color: rgba(255, 255, 255, 0.72);
+}
+
+/* الشريطُ السفليّ — وهو أصدقُ سطحٍ للزجاج في المنصّة كلِّها: يطفو فوق قائمة
+   المحطات وهي تمرّ تحته، فيُظهر ما خلفه حقّاً. والزرُّ داخل بطاقةٍ بيضاء لا
+   يُظهر شيئاً لأنّ خلفه أبيض. */
+:root[data-glass='on'] .dock {
+  background-color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-top-color: rgba(255, 255, 255, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 -4px 24px rgba(15, 23, 42, 0.1);
+}
+
+/* ── والحدُّ عند الأزرار ──────────────────────────────────────────────────
+ *
+ *  البطاقاتُ والرأسُ والشريطُ السفليُّ لم تُمسّ: طُلبت «الأزرار»، وتزجيجُ كلّ
+ *  سطحٍ يجعل الشاشةَ ضباباً فوق ضباب — ويُذهب الأثرَ الذي طُلب من أجله. */
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-glass='on'] .btn-primary,
+  :root[data-glass='on'] .btn-ghost,
+  :root[data-glass='on'] .dock {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  :root[data-glass='on'] .btn-primary {
+    background-color: rgb(22 163 74);
+  }
+  :root[data-glass='on'] .btn-ghost,
+  :root[data-glass='on'] .dock {
+    background-color: #fff;
+  }
+}
