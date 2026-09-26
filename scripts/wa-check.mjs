@@ -30,8 +30,10 @@ const say = (t) => {
 const WANT = [
   ['WHATSAPP_TOKEN', 'رمزُ الوصول الدائم (System User)'],
   ['WHATSAPP_PHONE_ID', 'معرّفُ الرقم — Phone number ID'],
-  ['WHATSAPP_VERIFY_TOKEN', 'كلمةٌ تخترعها أنت، تُكتب في Meta نفسُها'],
+  ['WHATSAPP_VERIFY_TOKEN', 'كلمةٌ تخترعها أنت — ولا تُكتب في Meta: يرسلها ?setup'],
   ['WHATSAPP_APP_SECRET', 'سرُّ التطبيق — App secret'],
+  ['WHATSAPP_APP_ID', 'معرّفُ التطبيق — ليس سرّاً، وبه يُربط الخطّاف من هنا'],
+  ['WHATSAPP_WABA_ID', 'اختياريّ: حسابُ الأعمال، ليُشترك التطبيقُ عليه من هنا'],
   ['GROQ_API_KEY', 'اختياريّ: تفريغُ الرسائل الصوتيّة'],
 ];
 
@@ -66,8 +68,30 @@ try {
   say(`تعذّر نداءُ الدالّة: ${String(e).slice(0, 200)}`);
 }
 
+// ── ٣ · والربطُ نفسُه، إن أُمر به ──────────────────────────────────────────
+//
+// `node scripts/wa-check.mjs out.txt --link` يربط الخطّافَ بسرّ الدالّة نفسِها،
+// فلا يُكتب سرُّ التحقّق مرّتين ولا يفترق. وبلا `--link` يُقرأ ولا يُغيَّر شيء.
+if (process.argv.includes('--link')) {
+  say('');
+  say('— ربطُ الخطّاف (whatsapp?setup) —');
+  try {
+    const r = await fetch(`https://${REF}.supabase.co/functions/v1/whatsapp?setup=1`, {
+      method: 'POST',
+    });
+    const body = await r.text();
+    try {
+      say(JSON.stringify(JSON.parse(body), null, 1));
+    } catch {
+      say(`HTTP ${r.status}: ${body.slice(0, 500)}`);
+    }
+  } catch (e) {
+    say(`تعذّر: ${String(e).slice(0, 200)}`);
+  }
+}
+
 say('');
-say(`— الرابطُ الذي يُلصق في Meta —`);
+say(`— الرابطُ الذي تُرسله الدالّةُ إلى Meta —`);
 say(`   https://${REF}.supabase.co/functions/v1/whatsapp`);
 
 if (out) (await import('node:fs')).writeFileSync(out, lines.join('\n') + '\n');

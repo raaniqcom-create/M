@@ -35,6 +35,10 @@ const PHONE_ID = Deno.env.get('WHATSAPP_PHONE_ID') ?? '';
 const VERIFY = Deno.env.get('WHATSAPP_VERIFY_TOKEN') ?? '';
 /** سرُّ تطبيق Meta — به وحدَه يُعرف أنّ الطلب من Meta لا من أيّ أحد. */
 const APP_SECRET = Deno.env.get('WHATSAPP_APP_SECRET') ?? '';
+/** معرّفُ تطبيق Meta — ليس سرّاً، وبه وحدَه يُربط الخطّافُ من هنا لا باليد. */
+const APP_ID = Deno.env.get('WHATSAPP_APP_ID') ?? '';
+/** حسابُ واتساب للأعمال. اختياريّ: به يُشترك التطبيقُ على الحساب من هنا. */
+const WABA_ID = Deno.env.get('WHATSAPP_WABA_ID') ?? '';
 const GROQ_KEY = Deno.env.get('GROQ_API_KEY') ?? '';
 const API = 'https://graph.facebook.com/v25.0';
 const SITE = 'https://muhta.online';
@@ -1126,6 +1130,84 @@ async function fromMeta(header: string | null, raw: string): Promise<boolean> {
   return diff === 0;
 }
 
+
+/** `?setup` — يربط الخطّافَ بنفسِه، فلا يُكتب سرُّ التحقّق مرّتين.
+ *
+ *  ── العطبُ الذي يمنعه ────────────────────────────────────────────────────
+ *
+ *  ربطُ خطّاف Meta باليد يكتب `WHATSAPP_VERIFY_TOKEN` **مرّتين**: مرّةً في
+ *  أسرار Supabase ومرّةً في خانة Verify token بلوحة Meta. وما كُتب مرّتين
+ *  يفترق. وقد افترق فعلاً في بوت «محطة الغسل» — أُرسل سرٌّ وكُتب غيرُه،
+ *  فردّت الدالّةُ 403 على كلّ رسالة، وضاعت ليلةٌ في تخمين السبب.
+ *
+ *  وهنا يُقرأ السرُّ من `VERIFY` نفسِها التي تحرس بها المصافحةُ أدناه، ويُرسَل
+ *  إلى Meta في النداء نفسِه. فالقيمةُ واحدةٌ من مصدرٍ واحد: **يستحيل أن
+ *  تفترق**. وتبطل خطوتان يدويّتان من ستّ.
+ *
+ *  ── ورمزُ التطبيق يُركَّب ولا يُخزَّن ──────────────────────────────────────
+ *
+ *  `{app-id}|{app-secret}` هو رمزُ وصول التطبيق كما تعرّفه Meta. فلا سرَّ
+ *  خامسٌ يُضاف: السرُّ المطلوبُ للتوقيع هو نفسُه المطلوبُ للربط.
+ *
+ *  ── وبابُه مفتوحٌ، لأنّه لا يملك أن يضرّ ─────────────────────────────────
+ *
+ *  ما يفعله كلُّه: يأمر Meta أن تُرسل رسائلَ **هذا التطبيق** إلى **هذه
+ *  الدالّة** بـ**سرّها هي** — أي يُعيد ضبطَ ما هو مضبوطٌ أصلاً. لا يقرأ
+ *  بياناتٍ، ولا يكتب في القاعدة، ولا يُخرج مفتاحاً ولا سرّاً. وهو عينُ
+ *  الحكم في `wash-bot?setup`، وقد كُتب سببُه هناك كي لا يُقرأ سهواً. */
+async function setupHook(): Promise<Response> {
+  const hook = `${Deno.env.get('SUPABASE_URL')}/functions/v1/whatsapp`;
+  const steps: Record<string, unknown> = { hook };
+
+  if (!APP_ID || !APP_SECRET || !VERIFY) {
+    steps.error =
+      'يلزم WHATSAPP_APP_ID و WHATSAPP_APP_SECRET و WHATSAPP_VERIFY_TOKEN — ' +
+      `المضبوطُ الآن: APP_ID=${!!APP_ID} APP_SECRET=${!!APP_SECRET} VERIFY=${!!VERIFY}`;
+    return new Response(JSON.stringify(steps, null, 1), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    });
+  }
+
+  const appToken = `${APP_ID}|${APP_SECRET}`;
+  const ask = async (label: string, url: string, method = 'POST') => {
+    try {
+      const res = await fetch(url, { method });
+      const body = await res.json().catch(() => null);
+      steps[label] = res.ok ? body : { status: res.status, error: body?.error?.message ?? null };
+    } catch (e) {
+      steps[label] = { error: String(e).slice(0, 160) };
+    }
+  };
+
+  // ١ · الخطّاف: أين تُرسل Meta الرسائل، وبأيّ سرٍّ تصافح.
+  const sub = new URLSearchParams({
+    object: 'whatsapp_business_account',
+    callback_url: hook,
+    verify_token: VERIFY,
+    fields: 'messages',
+    access_token: appToken,
+  });
+  await ask('الربط', `${API}/${APP_ID}/subscriptions?${sub}`);
+  await ask('المضبوطُ الآن', `${API}/${APP_ID}/subscriptions?access_token=${appToken}`, 'GET');
+
+  // ٢ · واشتراكُ التطبيق على حساب الأعمال — إن عُرّف الحساب.
+  if (WABA_ID && TOKEN) {
+    await ask(
+      'اشتراكُ الحساب',
+      `${API}/${WABA_ID}/subscribed_apps?access_token=${encodeURIComponent(TOKEN)}`
+    );
+  } else {
+    steps['اشتراكُ الحساب'] = WABA_ID
+      ? 'لم يُجرَّب: WHATSAPP_TOKEN غائب'
+      : 'لم يُجرَّب: WHATSAPP_WABA_ID غير مضبوط — اضبطه أو اشترك من لوحة Meta';
+  }
+
+  return new Response(JSON.stringify(steps, null, 1), {
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
 /** `?check` — هل ضُبط البوتُ فعلاً؟ جوابٌ بالقياس لا بالظنّ.
  *
  *  ── لماذا يوجد ───────────────────────────────────────────────────────────
@@ -1208,6 +1290,7 @@ Deno.serve(async (req) => {
 
   // قبل مصافحةِ Meta: هذه ليست منها، ولا تحمل `hub.mode`.
   if (url.searchParams.has('check')) return check();
+  if (url.searchParams.has('setup')) return setupHook();
 
   if (req.method === 'GET') {
     const mode = url.searchParams.get('hub.mode');

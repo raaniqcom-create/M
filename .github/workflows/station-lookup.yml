@@ -17,6 +17,11 @@ name: قائمة المحطات
 # ولا تُطلق بناءً ولا نشراً.
 on:
   workflow_dispatch:
+    inputs:
+      link_whatsapp:
+        description: 'اربط خطّافَ واتساب بسرّ الدالّة نفسِها'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -61,7 +66,7 @@ jobs:
         continue-on-error: true
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: node scripts/wa-check.mjs wa-check.txt || true
+        run: node scripts/wa-check.mjs wa-check.txt ${{ inputs.link_whatsapp && '--link' || '' }} || true
 
       # وسجلُّ الدوالّ معه: القياسُ يقول «لم تصل»، والسجلُّ يقول **أين** انقطعت.
       - name: سجلّ الدوالّ
