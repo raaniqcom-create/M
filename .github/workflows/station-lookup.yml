@@ -55,6 +55,14 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/wash-webhook.mjs wash-hook.txt || true
 
+      # وحالةُ بوت واتساب: أربعةُ أسرارٍ وستُّ خطواتٍ في لوحة Meta، وكلُّها
+      # تُخطئ صامتةً. فيُقاس ما ضُبط بدل أن يُظنّ.
+      - name: حالة بوت واتساب
+        continue-on-error: true
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/wa-check.mjs wa-check.txt || true
+
       # وسجلُّ الدوالّ معه: القياسُ يقول «لم تصل»، والسجلُّ يقول **أين** انقطعت.
       - name: سجلّ الدوالّ
         continue-on-error: true
@@ -68,15 +76,16 @@ jobs:
           test -f station-list.txt || echo "لم يُكتب شيء — السكربتُ لم يصل إلى الكتابة." > station-list.txt
           test -f fn-logs.txt || echo "لم يُقرأ سجلُّ الدوالّ." > fn-logs.txt
           test -f wash-hook.txt || echo "لم يُجرَّب الربط." > wash-hook.txt
-          mkdir -p /tmp/out && cp station-list.txt fn-logs.txt wash-hook.txt /tmp/out/
+          test -f wa-check.txt   || echo "لم تُقرأ حالةُ واتساب." > wa-check.txt
+          mkdir -p /tmp/out && cp station-list.txt fn-logs.txt wash-hook.txt wa-check.txt /tmp/out/
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # فرعٌ يتيمٌ يُعاد بناؤه في كلّ مرّة: لا تاريخَ يتراكم ولا تعارض.
           git checkout --orphan station-list
           git rm -rf --cached . >/dev/null 2>&1 || true
           rm -rf $(git ls-files) 2>/dev/null || true
-          cp /tmp/out/station-list.txt /tmp/out/fn-logs.txt /tmp/out/wash-hook.txt .
-          git add station-list.txt fn-logs.txt wash-hook.txt
+          cp /tmp/out/station-list.txt /tmp/out/fn-logs.txt /tmp/out/wash-hook.txt /tmp/out/wa-check.txt .
+          git add station-list.txt fn-logs.txt wash-hook.txt wa-check.txt
           git commit -q -m "قائمة المحطات — $(date -u '+%Y-%m-%d %H:%M UTC')"
           git push -f origin station-list
 

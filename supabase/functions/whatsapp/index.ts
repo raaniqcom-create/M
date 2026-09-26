@@ -1126,8 +1126,88 @@ async function fromMeta(header: string | null, raw: string): Promise<boolean> {
   return diff === 0;
 }
 
+/** `?check` — هل ضُبط البوتُ فعلاً؟ جوابٌ بالقياس لا بالظنّ.
+ *
+ *  ── لماذا يوجد ───────────────────────────────────────────────────────────
+ *
+ *  بوتُ «محطة الغسل» بقي ليلةً صامتاً بلا خطأٍ يُرى، والسببُ أنّ حقلَي الاسم
+ *  والقيمة تُبودلا في أسرار Supabase: سرٌّ اسمُه `AAA` قيمتُه التوكن. ولا
+ *  شاشةَ في الدنيا كانت تقول ذلك — كلُّ ما يُرى «البوت لا يردّ».
+ *
+ *  وواتساب أكثرُ مواضعَ للخطأ: أربعةُ أسرار، ورقمٌ يجب تسجيلُه، وتطبيقٌ يجب
+ *  اشتراكُه. فهذا النداءُ يفصل «التوكن باطل» عن «الرقم غير مسجَّل» عن
+ *  «الرسالة لا تصل أصلاً» — في سطرٍ واحد.
+ *
+ *  ── ولا يُخرج سرّاً ──────────────────────────────────────────────────────
+ *
+ *  المطبوعُ: أنّ السرَّ مضبوطٌ (نعم/لا) لا قيمتُه ولا طولُه، وجوابُ Meta عن
+ *  **الرقم نفسِه** — والرقمُ يُقنَّع إلّا أربعةَ أرقامٍ أخيرة، وهي تكفي صاحبَ
+ *  المنصّة ليعرف أنّه رقمُه ولا تكفي غيرَه لشيء.
+ *
+ *  ── وبابُه مفتوح، كما `wash-bot?setup` وللسبب نفسِه ──────────────────────
+ *
+ *  رمزُ Actions لا يُقرأ به مفتاحُ الخدمة (تردّ واجهةُ الإدارة 403)، ولا
+ *  تُفحص هويّتُه من داخل الدالّة. وما يُخرجه هذا النداء: أربعُ رايات، وأربعةُ
+ *  أرقامٍ من رقمٍ سيُنشر للناس أصلاً. فمن ناداه ألفَ مرّةٍ لم يبلغ شيئاً. */
+async function check(): Promise<Response> {
+  const mask = (n: string | null | undefined) => {
+    const d = String(n ?? '').replace(/\D/g, '');
+    return d.length > 4 ? `${'•'.repeat(d.length - 4)}${d.slice(-4)}` : null;
+  };
+
+  const secrets = {
+    WHATSAPP_TOKEN: !!TOKEN,
+    WHATSAPP_PHONE_ID: !!PHONE_ID,
+    WHATSAPP_VERIFY_TOKEN: !!VERIFY,
+    WHATSAPP_APP_SECRET: !!APP_SECRET,
+    GROQ_API_KEY: !!GROQ_KEY,
+  };
+
+  let number: unknown = 'لم يُسأل: التوكن أو معرّف الرقم غائب';
+  if (TOKEN && PHONE_ID) {
+    try {
+      const res = await fetch(
+        `${API}/${PHONE_ID}?fields=display_phone_number,verified_name,quality_rating,code_verification_status,platform_type`,
+        { headers: { Authorization: `Bearer ${TOKEN}` } }
+      );
+      const body = await res.json().catch(() => null);
+      number = res.ok
+        ? {
+            ok: true,
+            رقم: mask(body?.display_phone_number),
+            الاسم: body?.verified_name ?? null,
+            الجودة: body?.quality_rating ?? null,
+            التحقّق: body?.code_verification_status ?? null,
+            المنصّة: body?.platform_type ?? null,
+          }
+        : { ok: false, status: res.status, error: body?.error?.message ?? null };
+    } catch (e) {
+      number = { ok: false, error: String(e).slice(0, 160) };
+    }
+  }
+
+  return new Response(
+    JSON.stringify(
+      {
+        hook: `${Deno.env.get('SUPABASE_URL')}/functions/v1/whatsapp`,
+        secrets,
+        number,
+        ملاحظة:
+          'ok=false مع 190 ⇒ التوكن باطلٌ أو منتهٍ. و100 ⇒ معرّفُ الرقم خطأ. ' +
+          'والتحقّق VERIFIED معناه أنّ الرقم مسجَّلٌ في Cloud API.',
+      },
+      null,
+      1
+    ),
+    { headers: { 'Content-Type': 'application/json; charset=utf-8' } }
+  );
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+
+  // قبل مصافحةِ Meta: هذه ليست منها، ولا تحمل `hub.mode`.
+  if (url.searchParams.has('check')) return check();
 
   if (req.method === 'GET') {
     const mode = url.searchParams.get('hub.mode');
