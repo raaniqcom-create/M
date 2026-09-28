@@ -190,6 +190,55 @@ await safe(
   }
 );
 
+// ── ٤د · تدقيقٌ: أيُّ رقمٍ يعني ماذا، وهل يتّفقان ───────────────────────
+//
+// «انتهاءُ الأزمة يعني انخفاضَ المشتركين؟ أريد التطبيقَ باقياً في أجهزة
+// الناس. وتأكّد هل يوجد خللٌ في الحساب؟»
+//
+// والرقمان مختلفان وقد يُخلط بينهما:
+//   • `device_tokens` = **التطبيقُ على الجهاز**. هذا ما يعنيه السؤال.
+//   • `alerts`        = **اشتراكُ تنبيهٍ بمدينة**. من حذف مدنَه كلَّها يخرج
+//                        من هذا العدّ وتطبيقُه باقٍ على هاتفه.
+//
+// فيُقاسان معاً في اللحظة نفسِها، ويُقاس الفرقُ بينهما: كم جهازاً فيه
+// التطبيقُ بلا اشتراك، وكم اشتراكاً بلا جهاز (وهذا الثاني يجب أن يكون صفراً
+// أو قريباً منه — وإلّا ففي الحذف تسريب).
+say('');
+say('— تدقيق: التطبيقُ على الجهاز ≠ الاشتراكُ بالتنبيهات —');
+await safe(
+  'التدقيق',
+  `select
+     (select count(*)::int from device_tokens)                                as devices,
+     (select count(*)::int from device_tokens where platform = 'android')     as d_android,
+     (select count(*)::int from device_tokens where platform = 'ios')         as d_ios,
+     (select count(*)::int from device_tokens where platform = 'web')         as d_web,
+     (select count(distinct address)::int from alerts)                        as subs,
+     (select count(distinct address)::int from alerts where city is not null) as subs_city,
+     (select count(*)::int from device_tokens d
+       where not exists (select 1 from alerts a where a.address = d.token))   as app_no_sub,
+     (select count(distinct a.address)::int from alerts a
+       where not exists (select 1 from device_tokens d where d.token = a.address)) as sub_no_app`,
+  (r) => {
+    const x = r[0];
+    say(`  التطبيقُ على الجهاز (device_tokens): ${x.devices}`);
+    say(`      أندرويد ${x.d_android} · آيفون ${x.d_ios} · ويب ${x.d_web}`);
+    say(`  المشتركون بالتنبيهات (alerts):       ${x.subs}`);
+    say(`      منهم مشتركٌ بمدينةٍ على الأقل:    ${x.subs_city}`);
+    say(`  أجهزةٌ فيها التطبيقُ بلا أيّ اشتراك:  ${x.app_no_sub}`);
+    say(`  اشتراكاتٌ بلا جهازٍ مسجَّل (يجب ≈٠):  ${x.sub_no_app}`);
+  }
+);
+
+say('');
+say('— وقنواتٌ أخرى لا تدخل العددين أعلاه —');
+await safe(
+  'القنوات',
+  `select 'بوت تيليجرام' as ch, count(*)::int as n from telegram_users
+   union all select 'بوت واتساب', count(*)::int from whatsapp_users
+   union all select 'رسائل SMS', count(*)::int from subscribers where unsubscribed_at is null`,
+  (r) => r.forEach((c) => say(`  ${n(c.n)} · ${c.ch}`))
+);
+
 // ── ٥ · الأجهزة: متى سُجّلت ───────────────────────────────────────────────
 say('');
 say('— تسجيلُ الأجهزة يوماً بيوم (١٤ يوماً، بتوقيت بغداد) —');
