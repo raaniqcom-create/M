@@ -163,6 +163,33 @@ await safe(
   (r) => r.forEach((x) => say(`  ${n(x.n)} · ${x.w}`))
 );
 
+// ── ٤ج · أيُّ المدن بردت؟ ─────────────────────────────────────────────────
+//
+// الانخفاضُ الحقيقيُّ لكلّ مدينة لا يُقرأ قبل صورتين (انظر رأسَ الملفّ).
+// وأقربُ ما يُقاس اليوم: **الزخم** — كم اشترك فيها هذا الأسبوعَ مقابل الذي
+// قبله. وهو يقول أين يخفت الإقبالُ وأين يثبت، وهو ما يُسأل عنه حقيقةً.
+say('');
+say('— الزخم: مشتركون جُدد، الأسبوعُ الماضي مقابل الذي قبله —');
+await safe(
+  'الزخم',
+  `with f as (select address, city, min(created_at) as at from alerts where city is not null group by address, city)
+   select city,
+          count(*) filter (where at > now() - interval '7 days')::int as this_week,
+          count(*) filter (where at <= now() - interval '7 days'
+                             and at >  now() - interval '14 days')::int as last_week
+     from f group by city order by last_week desc`,
+  (r) => {
+    say('  المدينة              الأسبوعُ الماضي  الذي قبله   التغيّر');
+    r.forEach((c) => {
+      const d = c.last_week ? Math.round(((c.this_week - c.last_week) / c.last_week) * 100) : null;
+      say(
+        `  ${String(c.city).padEnd(18)}${n(c.this_week)}${n(c.last_week)}   ` +
+          (d === null ? '—' : `${d > 0 ? '+' : ''}${d}٪`)
+      );
+    });
+  }
+);
+
 // ── ٥ · الأجهزة: متى سُجّلت ───────────────────────────────────────────────
 say('');
 say('— تسجيلُ الأجهزة يوماً بيوم (١٤ يوماً، بتوقيت بغداد) —');
