@@ -405,15 +405,21 @@ export function useAlertChoice(): { choice: AlertChoice | null; ready: boolean }
 
 const PREFS_KEY = "alerts-prefs";
 
+export type AlertLevel = 'default' | 'daily' | 'urgent';
+
 export interface AlertPrefs {
   /** minutes past midnight, Baghdad. null = no restriction. */
   from: number | null;
   to: number | null;
   /** ISO timestamp; null = not paused. */
   pausedUntil: string | null;
+  /** كم يُطرق بابُه: `default` يتبع سياسةَ المنصّة، `daily` كلُّ جديد،
+   *  `urgent` الضروريُّ وحدَه. والافتراضُ `default` فلا يتغيّر شيءٌ لمن لم
+   *  يختر — وهو حالُ الجميع اليوم. */
+  level: AlertLevel;
 }
 
-export const NO_PREFS: AlertPrefs = { from: null, to: null, pausedUntil: null };
+export const NO_PREFS: AlertPrefs = { from: null, to: null, pausedUntil: null, level: 'default' };
 
 export function readPrefs(): AlertPrefs {
   try {
@@ -424,6 +430,10 @@ export function readPrefs(): AlertPrefs {
       from: typeof p.from === "number" ? p.from : null,
       to: typeof p.to === "number" ? p.to : null,
       pausedUntil: typeof p.pausedUntil === "string" ? p.pausedUntil : null,
+      level:
+        p.level === "daily" || p.level === "urgent" || p.level === "default"
+          ? p.level
+          : "default",
     };
   } catch {
     return NO_PREFS;
@@ -461,6 +471,7 @@ export async function savePrefs(prefs: AlertPrefs): Promise<boolean> {
     p_from: prefs.from,
     p_to: prefs.to,
     p_paused: prefs.pausedUntil,
+    p_level: prefs.level ?? "default",
   });
   if (error) return false;
 

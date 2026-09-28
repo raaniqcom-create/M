@@ -6,6 +6,7 @@
 // Moved off the Next.js server so the site can ship as static files.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
+import { readPushPolicy, routineReaches } from '../_shared/quiet.ts';
 
 const PRODUCT_LABELS: Record<string, string> = {
   gasoline_regular: 'بانزين عادي',
@@ -105,7 +106,7 @@ async function audienceFor(
     // announcing first cannot swallow the alert they explicitly asked for.
     p_station: stationId,
   }).range(0, 99_999);
-  if (!error) return (data ?? []) as Listener[];
+  if (!error) return quiet((data ?? []) as Listener[]);
 
   // The four-argument form arrives with a migration. If this function is
   // deployed first, every notification on the platform would stop — so fall
@@ -126,7 +127,22 @@ async function audienceFor(
     console.error('alerts_for', error, legacyError);
     throw new Error(`alerts_for: ${error?.message ?? legacyError.message}`);
   }
-  return (legacy ?? []) as Listener[];
+  return quiet((legacy ?? []) as Listener[]);
+}
+
+/** كفُّ الإزعاج — إعلانُ وقودٍ من محطة خبرٌ يوميٌّ دائماً، لا ضرورة.
+ *
+ *  وهنا موضعُ التصفية لأنّه المختنقُ الوحيد: كلُّ إشعارِ مواطنٍ في `notify`
+ *  يمرّ بـ`audienceFor`. وأجهزةُ المحطة نفسِها لا تمرّ به (دالّةٌ أخرى)، فلا
+ *  يُكتم صاحبُ محطةٍ عن خبر محطته.
+ *
+ *  ويُرمى الخطأُ ولا يُبتلع: `audienceFor` ترمي أصلاً حين تعجز عن معرفة
+ *  جمهورها، وهذا منه — فالنداءُ يفشل بصوتٍ ويُعاد، ولا يُرسَل إلى من طلب
+ *  ألّا يُرسَل إليه. */
+async function quiet(rows: Listener[]): Promise<Listener[]> {
+  if (!rows.length) return rows;
+  const policy = await readPushPolicy(db);
+  return rows.filter((r) => routineReaches(policy, r.address));
 }
 
 /** The devices belonging to the station itself.

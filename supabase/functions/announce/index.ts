@@ -10,6 +10,7 @@
 // megaphone.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
+import { readPushPolicy, routineReaches } from '../_shared/quiet.ts';
 
 const db = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -269,6 +270,24 @@ Deno.serve(async (req) => {
     devices = (d ?? []).filter((r) => r.platform !== 'web');
     for (const r of d ?? []) if (r.platform === 'web') web.set(r.token, r.keys ?? {});
     for (const a of alerts ?? []) if (!web.has(a.address)) web.set(a.address, a.keys ?? {});
+  }
+
+  // ── كفُّ الإزعاج ─────────────────────────────────────────────────────────
+  //
+  // «لن نرسل الإشعارات إلّا في الأزمات أو الضرورة، لكن يوميّاً الجدولُ
+  // والتفاصيلُ والمحطاتُ تُنشر تباعاً» — فالنشرُ في `announcements` يقع دائماً
+  // (والصندوقُ يقرؤه)، والإرسالُ وحدَه هو ما يُكبح.
+  //
+  // وقبل `audience` لا بعده: المعاينةُ في اللوحة تقرأ هذا العدد، ولو صُفّي
+  // بعده لوعد المديرَ بجمهورٍ لن يصله شيء.
+  const urgency = body?.urgency === 'urgent' ? 'urgent' : 'daily';
+  if (urgency !== 'urgent') {
+    const policy = await readPushPolicy(db).catch((e) => e as Error);
+    if (policy instanceof Error) return json({ error: policy.message }, 500);
+    devices = devices.filter((d) => routineReaches(policy, d.token));
+    for (const addr of [...web.keys()]) {
+      if (!routineReaches(policy, addr)) web.delete(addr);
+    }
   }
 
   const audience = {

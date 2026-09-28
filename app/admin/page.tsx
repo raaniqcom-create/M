@@ -53,6 +53,7 @@ import { readFailure } from '@/lib/fn';
 import { AdminHealth } from '@/components/AdminHealth';
 import { MaintenanceSwitch } from '@/components/MaintenanceSwitch';
 import { RationSwitch } from '@/components/RationSwitch';
+import { QuietModeAdmin } from '@/components/QuietModeAdmin';
 import { StationAnnouncePanel } from '@/components/StationAnnouncePanel';
 import { UnregisteredAdmin } from '@/components/UnregisteredAdmin';
 import { PlatformNotice } from '@/components/PlatformNotice';
@@ -511,6 +512,11 @@ export default function AdminPage() {
           {/* قرارُ المحافظة تحت مفاتيح المنصّة: كلاهما رايةٌ تُقلب فتتبدّل
               الواجهةُ للناس كلِّهم، وكلاهما يمرّ بنشرٍ لا بلمسة. */}
           <RationSwitch />
+          {/* ونمطُ الإرسال معها: رايةٌ ثالثةٌ تُقلب فيتبدّل ما يصل الناسَ —
+              وموضعُها «النظام» لا «الإعلانات»، لأنّها سياسةٌ لا رسالة. */}
+          <div className="mt-4">
+            <QuietModeAdmin />
+          </div>
         </div>
       )}
 

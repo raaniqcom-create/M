@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { AlertSetup } from '@/components/AlertSetup';
 import { AlertTiming } from '@/components/AlertTiming';
+import { AlertLevel } from '@/components/AlertLevel';
 
 export const metadata: Metadata = {
   title: 'نبّهني عند توفر الوقود',
@@ -18,6 +19,7 @@ export default function AlertsPage() {
 
       <div className="mt-5">
         <AlertSetup />
+        <AlertLevel />
         <AlertTiming />
       </div>
 
