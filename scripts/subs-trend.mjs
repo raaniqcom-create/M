@@ -60,17 +60,44 @@ await safe(
 );
 
 // ── ٢ · متى نُشر خبرُ انتهاء الأزمة ───────────────────────────────────────
+//
+// وخبرُ المنصّة وحدَه (`cities is null`): أخبارُ المحطات مئاتٌ في اليوم
+// وتُغرق القائمة، وهي ليست ما يُسأل عنه.
 say('');
-say('— أخبارُ المنصّة الأخيرة (لتحديد يوم الخبر) —');
+say('— أخبارُ المنصّة كلِّها (بلا مدن) خلال ٣٠ يوماً —');
 await safe(
-  'الأخبار',
+  'أخبار المنصّة',
   `select to_char(sent_at at time zone 'Asia/Baghdad', 'MM-DD HH24:MI') as at,
-          left(title, 60) as title,
-          case when cities is null then 'الكلّ' else array_to_string(cities, '+') end as who
+          left(title, 70) as title
      from announcements
-    where sent_at is not null and sent_at > now() - interval '21 days'
-    order by sent_at desc limit 25`,
-  (r) => r.forEach((a) => say(`  ${a.at} | ${a.who} | ${a.title}`))
+    where sent_at is not null and cities is null and sent_at > now() - interval '30 days'
+    order by sent_at desc limit 30`,
+  (r) => (r.length ? r.forEach((a) => say(`  ${a.at} | ${a.title}`)) : say('  لا شيء'))
+);
+
+say('');
+say('— وما ذُكرت فيه الأزمةُ أو الانفراج —');
+await safe(
+  'خبر الأزمة',
+  `select to_char(sent_at at time zone 'Asia/Baghdad', 'MM-DD HH24:MI') as at,
+          left(title, 70) as title, left(body, 120) as body
+     from announcements
+    where sent_at is not null
+      and (title ilike '%أزم%' or body ilike '%أزم%'
+           or title ilike '%انفراج%' or body ilike '%انفراج%'
+           or title ilike '%انتهاء%' or body ilike '%انتهت%')
+    order by sent_at desc limit 10`,
+  (r) => (r.length ? r.forEach((a) => say(`  ${a.at} | ${a.title}\n      ${a.body}`)) : say('  لم يُعثر على خبرٍ بهذه الألفاظ'))
+);
+
+say('');
+say('— والحالاتُ (الستوري) خلال ٣٠ يوماً —');
+await safe(
+  'الحالات',
+  `select to_char(published_at at time zone 'Asia/Baghdad', 'MM-DD HH24:MI') as at, left(title, 70) as title
+     from platform_stories where published_at > now() - interval '30 days'
+    order by published_at desc limit 15`,
+  (r) => (r.length ? r.forEach((a) => say(`  ${a.at} | ${a.title}`)) : say('  لا شيء'))
 );
 
 // ── ٣ · الحاضر: كم مشتركاً، ولكلّ مدينة ───────────────────────────────────
@@ -113,6 +140,28 @@ if (alertCols.includes('created_at')) {
   say('');
   say('— لا عمودَ تاريخٍ في alerts: النموّ يُقرأ من الأجهزة لا من الاشتراكات —');
 }
+
+// ── ٤ب · مشتركون جُدد فعلاً (أشخاصٌ لا صفوف) في نوافذَ مختلفة ─────────────
+//
+// وهذا هو الرقمُ الذي يُطرح منه: صافي التغيّر = الجُدد − المغادرون. فمعرفةُ
+// الجُددِ بدقّةٍ تجعل المغادرين قابلين للحساب حين يُعرف الصافي.
+say('');
+say('— أشخاصٌ اشتركوا لأوّل مرّة (بتاريخ أوّل صفٍّ لهم) —');
+await safe(
+  'الجدد',
+  `with first_seen as (
+     select address, min(created_at) as at from alerts group by address
+   )
+   select '١ · آخر ٣ أيّام'  as w, count(*)::int as n from first_seen where at > now() - interval '3 days'
+   union all
+   select '٢ · آخر ٦ أيّام',       count(*)::int from first_seen where at > now() - interval '6 days'
+   union all
+   select '٣ · آخر ١٠ أيّام',      count(*)::int from first_seen where at > now() - interval '10 days'
+   union all
+   select '٤ · آخر ١٤ يوماً',      count(*)::int from first_seen where at > now() - interval '14 days'
+   order by 1`,
+  (r) => r.forEach((x) => say(`  ${n(x.n)} · ${x.w}`))
+);
 
 // ── ٥ · الأجهزة: متى سُجّلت ───────────────────────────────────────────────
 say('');
