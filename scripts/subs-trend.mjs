@@ -229,6 +229,36 @@ await safe(
   }
 );
 
+// والشذوذان يُفسَّران لا يُتركان: رقمٌ لا يُفهم في تقريرٍ يُبنى عليه قرارٌ
+// أسوأُ من لا رقم.
+say('');
+say('— تفصيلُ «اشتراكٌ بلا جهاز» حسب القناة —');
+await safe(
+  'بلا جهاز',
+  `select coalesce(a.channel, '—') as ch, count(distinct a.address)::int as n
+     from alerts a
+    where not exists (select 1 from device_tokens d where d.token = a.address)
+    group by 1 order by n desc`,
+  (r) => (r.length ? r.forEach((c) => say(`  ${n(c.n)} · ${c.ch}`)) : say('  لا شيء'))
+);
+
+say('');
+say('— وتفصيلُ «تطبيقٌ بلا اشتراك» حسب المنصّة والعمر —');
+await safe(
+  'بلا اشتراك',
+  `select coalesce(d.platform, '—') as p,
+          count(*) filter (where d.created_at > now() - interval '10 days')::int as fresh,
+          count(*) filter (where d.created_at <= now() - interval '10 days')::int as older,
+          count(*)::int as total
+     from device_tokens d
+    where not exists (select 1 from alerts a where a.address = d.token)
+    group by 1 order by total desc`,
+  (r) => {
+    say('  المنصّة        آخر ١٠ أيّام   أقدم   المجموع');
+    r.forEach((x) => say(`  ${String(x.p).padEnd(12)}${n(x.fresh)}${n(x.older)}${n(x.total)}`));
+  }
+);
+
 say('');
 say('— وقنواتٌ أخرى لا تدخل العددين أعلاه —');
 await safe(
