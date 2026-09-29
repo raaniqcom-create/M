@@ -29,7 +29,7 @@ export function WalletPassCard() {
       <header>
         <h2 className="text-sm font-extrabold text-brand-900">بطاقة Apple Wallet</h2>
         <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-          افتح الرابط <b>من الآيفون</b> — يعرض «إضافة إلى Apple Wallet» مباشرةً. ولا يعمل على
+          افتح الرابط <b>في Safari على الآيفون</b> — يعرض «إضافة إلى Apple Wallet» مباشرةً. ولا يعمل على
           أندرويد ولا على الحاسبة.
         </p>
       </header>
@@ -54,10 +54,18 @@ export function WalletPassCard() {
         {copied ? 'نُسخ الرابط ✓' : 'انسخ الرابط لإرساله إلى هاتفك'}
       </button>
 
-      <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
-        <b>أرسل الرابطَ لا الملفّ.</b> الملفُّ المُرسَل بواتساب يصل بنوعٍ عامٍّ فلا يفتحه
-        الآيفون — والرابطُ يحمل نوعَه الصحيح من الخادم.
-      </p>
+      {/* ── والمتصفّحُ الداخليُّ شاشةٌ بيضاء ──────────────────────────────────
+          واتساب وتيليجرام وإنستغرام تفتح الروابطَ في متصفّحٍ داخليٍّ **لا
+          يستطيع تسليمَ البطاقة إلى Wallet**. فتنزل الصفحةُ بيضاءَ بلا رسالة —
+          وهو ما رآه صاحبُ المنصّة. ولا حيلةَ في ذلك برمجيّاً: يُفتح في Safari. */}
+      <div className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+        <b>شاشةٌ بيضاء؟</b> إذاً فُتح الرابطُ داخل واتساب أو تيليجرام — ومتصفّحُها الداخليُّ
+        لا يُسلّم البطاقةَ إلى Wallet.
+        <span className="mt-1 block">
+          الحلُّ: اضغط <b>⋯</b> في زاوية الشاشة ثمّ <b>«فتح في Safari»</b> — أو انسخ الرابطَ
+          والصقه في Safari بنفسك.
+        </span>
+      </div>
     </section>
   );
 }
