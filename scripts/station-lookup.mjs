@@ -115,6 +115,19 @@ const DETAIL = `
 // يقول على أيّ جهازٍ يستقبل. ومجمَّعٌ كلُّه — لا عنوانَ ولا رقم.
 const PLAT = `select platform_stats() as j`;
 
+// ── وإحداثيّاتُ المحطات: أساسُ أيّ ميزةِ قُرب ─────────────────────────────
+//
+// «بطاقةُ Apple Wallet لكلّ محطة، وإشعارٌ حين يقترب صاحبُ السيارة» — والسؤالُ
+// الأوّلُ قبل أيّ تصميم: **كم محطةً تعرف أين هي؟** محطةٌ بلا إحداثيّاتٍ لا
+// تُحيط بها دائرةٌ ولا تُوضع في بطاقة، ولا يُبنى على عددٍ مظنون.
+const GEO = `
+  select count(*)::int                                                   as total,
+         count(*) filter (where lat is not null and lng is not null)::int as located,
+         count(*) filter (where lat is null or lng is null)::int          as missing
+    from stations
+   where status = 'approved' and coalesce(is_demo, false) = false
+`;
+
 // أعمدةُ الجدولين اللذين يُبنى عليهما عدّادُ «استخدموا التطبيق اليوم» —
 // فالبناءُ على عمودٍ مظنونٍ يسقط بعد النشر، والقاعدةُ تُسأل ولا تُخمَّن.
 const COLS = `
@@ -166,8 +179,9 @@ let detail;
 let users;
 let plat;
 let cols;
+let geo;
 try {
-  [rows, washes, bot, detail, users, plat, cols] = await Promise.all([ask(QUERY), ask(WASHES), ask(BOT), ask(DETAIL), ask(USERS), ask(PLAT), ask(COLS)]);
+  [rows, washes, bot, detail, users, plat, cols, geo] = await Promise.all([ask(QUERY), ask(WASHES), ask(BOT), ask(DETAIL), ask(USERS), ask(PLAT), ask(COLS), ask(GEO)]);
 } catch (e) {
   const why = `تعذّر الاستعلام — ${e instanceof Error ? e.message : String(e)}\n`;
   console.error(why);
@@ -206,7 +220,9 @@ const body =
     .join('\n') +
   '\n\n— مَن يستعمل المنصّة —\n' +
   users.map((u) => `${String(u.n).padStart(8)} · ${u.kind}`).join('\n') +
-  `\n\n— أرقامُ الصفحة التعريفيّة (platform_stats) —\n${JSON.stringify(plat[0]?.j ?? null)}\n\n— أعمدة —\n${cols.map((c) => c.c).join('\n')}\n`;
+  `\n\n— إحداثيّاتُ المحطات (أساسُ ميزات القُرب) —\n` +
+  `  ${geo[0]?.located ?? 0} من ${geo[0]?.total ?? 0} لها موقعٌ · ${geo[0]?.missing ?? 0} بلا موقع\n` +
+  `\n— أرقامُ الصفحة التعريفيّة (platform_stats) —\n${JSON.stringify(plat[0]?.j ?? null)}\n\n— أعمدة —\n${cols.map((c) => c.c).join('\n')}\n`;
 console.log(body);
 
 // ── والنتيجةُ تُكتب ملفّاً، لا تُترك في السجلّ وحدَه ──────────────────────
