@@ -17,7 +17,7 @@ import {
 const H = 3600e3;
 const ago = (h) => new Date(Date.now() - h * H).toISOString();
 
-const st = (id, city, products, hours, lat = 33.4, lng = 43.3) => ({
+const st = (id, city, products, hours, kind = 'live', lat = 33.4, lng = 43.3) => ({
   id,
   name: `محطة ${id}`,
   city,
@@ -25,6 +25,7 @@ const st = (id, city, products, hours, lat = 33.4, lng = 43.3) => ({
   lng,
   products,
   updated_at: ago(hours),
+  kind,
 });
 
 // ── ١ · حدُّ العشرة لا يُتجاوز، ولو كانت عشرون مؤهَّلة ────────────────────
@@ -103,6 +104,59 @@ const st = (id, city, products, hours, lat = 33.4, lng = 43.3) => ({
   assert.equal(pass.backgroundColor, 'rgb(22,163,74)');
 }
 
+// ── ٧ · المؤكَّدُ يسبق المقرَّر، ولو كان المقرَّرُ أحدثَ خبراً ──────────────
+//
+// خطأُ «متوفّر» أغلى من فوات فرصة: من وقف في صفٍّ لا شيءَ في آخره لا يعود.
+{
+  const locs = pickLocations([
+    st('مقرَّرة', 'الرمادي', ['gasoline_regular'], 0, 'scheduled'),
+    st('مؤكَّدة', 'الرمادي', ['gasoline_regular'], 9, 'live'),
+  ]);
+  assert.match(locs[0].relevantText, /مؤكَّدة/, 'المقرَّرُ سبق المؤكَّد');
+}
+
+// ── ٨ · والمقرَّرُ يُقال مقرَّراً، لا يُلبَس لَبْسَ المؤكَّد ────────────────
+{
+  const line = relevantText(st('ص', 'هيت', ['kerosene'], 0, 'scheduled'));
+  assert.match(line, /حسب جدول اليوم/, 'المقرَّرُ عُرض كأنّه مؤكَّد');
+  const live = relevantText(st('ص', 'هيت', ['kerosene'], 0, 'live'));
+  assert.doesNotMatch(live, /حسب جدول اليوم/, 'المؤكَّدُ حُشي بتحفّظٍ لا يخصّه');
+}
+
+// ── ٩ · ولكلّ مدينةٍ مقعدٌ — «كي نغطّي المحافظة كاملة» ────────────────────
+//
+// بلا هذا تبتلع الرمادي (ستٌّ وثلاثون محطة) العشرةَ كلَّها، ويخرج صاحبُ
+// الفلوجة ببطاقةٍ لا تنفعه في مدينته.
+{
+  const ramadi = Array.from({ length: 15 }, (_, i) =>
+    st(`ر${i}`, 'الرمادي', ['gasoline_regular'], i * 0.1)
+  );
+  const falluja = [st('ف1', 'الفلوجة', ['kerosene'], 40)];
+  const hit = [st('هـ1', 'هيت', ['gas'], 50)];
+  const locs = pickLocations(
+    [...ramadi, ...falluja, ...hit],
+    10,
+    ['الرمادي', 'الفلوجة', 'هيت']
+  );
+  assert.equal(locs.length, 10);
+  const txt = locs.map((l) => l.relevantText).join('|');
+  assert.match(txt, /محطة ف1/, 'الفلوجة خرجت رغم حجز مقعدها');
+  assert.match(txt, /محطة هـ1/, 'هيت خرجت رغم حجز مقعدها');
+}
+
+// ── ١٠ · ولا تكرارَ لمحطةٍ واحدة حين تُحجز ثمّ تُملأ ──────────────────────
+{
+  const locs = pickLocations(
+    [st('و', 'الرمادي', ['gas'], 1), st('ز', 'الرمادي', ['gas'], 2)],
+    10,
+    ['الرمادي', 'الرمادي']
+  );
+  assert.equal(locs.length, 2, 'تكرّرت محطةٌ في البطاقة');
+}
+
+// ── ١١ · ونصفُ القطر خمسُ مئة ────────────────────────────────────────────
+assert.equal(NEAR_METRES, 500, 'نصفُ القطر ليس ما اتُّفق عليه');
+
 // ── ٦ · ولا مدنَ مختارة: تُقرأ «كلّ المدن» لا فراغاً ─────────────────────
 {
   const pass = buildPass({
@@ -115,7 +169,8 @@ const st = (id, city, products, hours, lat = 33.4, lng = 43.3) => ({
     stations: [],
   });
   assert.equal(pass.generic.secondaryFields[0].value, 'كلّ المدن');
-  assert.match(pass.generic.backFields[2].value, /لا توجد محطةٌ فيها وقودٌ الآن/);
+  assert.match(pass.generic.backFields[2].value, /لا توجد محطةٌ أعلنت وقوداً الآن/);
+  assert.match(pass.generic.backFields[3].value, /لا شيءَ في جدول اليوم/);
 }
 
-console.log('✓ بطاقةُ Wallet — ستُّ حالاتٍ كلُّها تمرّ.');
+console.log('✓ بطاقةُ Wallet — إحدى عشرةَ حالةً كلُّها تمرّ.');

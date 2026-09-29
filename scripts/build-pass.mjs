@@ -38,11 +38,16 @@ execFileSync('openssl', [
 const now = new Date();
 const h = (n) => new Date(now.getTime() - n * 3600e3).toISOString();
 const stations = [
-  { id: '1', name: 'محطة الحق', city: 'الرمادي', lat: 33.4258, lng: 43.3012, products: ['gasoline_regular', 'kerosene'], updated_at: h(1) },
-  { id: '2', name: 'محطة المسرة', city: 'الرمادي', lat: 33.4301, lng: 43.2988, products: ['gasoline_regular'], updated_at: h(3) },
-  { id: '3', name: 'محطة الكرام المشيدة', city: 'الفلوجة', lat: 33.3556, lng: 43.7864, products: ['kerosene'], updated_at: h(5) },
-  { id: '4', name: 'محطة بركة الرحمن', city: 'الفلوجة', lat: 33.3601, lng: 43.7799, products: ['gasoline_premium'], updated_at: h(8) },
-  { id: '5', name: 'محطة وقود الغزال', city: 'هيت', lat: 33.6383, lng: 42.8258, products: [], updated_at: h(30) },
+  // مؤكَّدة: محطاتٌ مسجّلةٌ أعلنت بنفسها
+  { id: '1', name: 'محطة الحق', city: 'الرمادي', lat: 33.4258, lng: 43.3012, products: ['gasoline_regular', 'kerosene'], updated_at: h(1), kind: 'live' },
+  { id: '2', name: 'محطة المسرة', city: 'الرمادي', lat: 33.4301, lng: 43.2988, products: ['gasoline_regular'], updated_at: h(3), kind: 'live' },
+  { id: '3', name: 'محطة الكرام المشيدة', city: 'الفلوجة', lat: 33.3556, lng: 43.7864, products: ['kerosene'], updated_at: h(5), kind: 'live' },
+  // ومقرَّرة: أسماءٌ من جدول التوزيع الرسميّ لليوم، أُخذت إحداثيّاتُها من
+  // `lib/roadStations.ts` — وهي غيرُ مسجّلةٍ في المنصّة.
+  { id: 's1', name: 'محطة وقود الشهيد', city: 'هيت', lat: 33.6383, lng: 42.8258, products: ['gasoline_regular'], updated_at: h(6), kind: 'scheduled' },
+  { id: 's2', name: 'محطة عنة الجديدة', city: 'عنة', lat: 34.3725, lng: 41.9859, products: ['kerosene'], updated_at: h(6), kind: 'scheduled' },
+  // وواحدةٌ بلا وقود: يجب ألّا تدخل البطاقة إطلاقاً
+  { id: '9', name: 'محطة وقود الغزال', city: 'هيت', lat: 33.64, lng: 42.83, products: [], updated_at: h(30), kind: 'live' },
 ];
 
 const pass = buildPass({
@@ -51,7 +56,7 @@ const pass = buildPass({
   serialNumber: 'local-test-0001',
   authenticationToken: 'x'.repeat(32),
   webServiceURL: 'https://snlafcvuoxpxcdbtinsy.supabase.co/functions/v1/wallet/',
-  cities: ['الرمادي', 'الفلوجة'],
+  cities: ['الرمادي', 'الفلوجة', 'هيت', 'عنة'],
   stations,
   now,
 });

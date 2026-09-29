@@ -30,9 +30,12 @@ import type { FuelProduct } from '@/types/database';
 /** حدُّ Apple: عشرةُ مواقعَ في البطاقة الواحدة. */
 export const MAX_LOCATIONS = 10;
 
-/** نصفُ قطر التنبيه بالأمتار. مئتان: المضخّةُ نفسُها لا الشارعُ كلُّه —
- *  فبطاقةٌ تظهر وأنت تمرّ مسرعاً على بعد كيلومترٍ إزعاجٌ لا خدمة. */
-export const NEAR_METRES = 200;
+/** نصفُ قطر التنبيه بالأمتار — خمسُ مئة بطلب صاحب المنصّة.
+ *
+ *  والمنطقُ وراءها: سيّارةٌ على ستّين كم/س تقطع خمسَ مئة متر في ثلاثين ثانية،
+ *  فالبطاقةُ تظهر قبل المضخّة بوقتٍ يكفي للانعطاف. ومئتان كانت تظهر بعد
+ *  فواتها. */
+export const NEAR_METRES = 500;
 
 export interface PassStation {
   id: string;
@@ -44,6 +47,15 @@ export interface PassStation {
   products: FuelProduct[];
   /** آخرُ تحديثٍ لأحدث منتجٍ فيها (ISO). */
   updated_at: string;
+  /** **مصدرُ الخبر، ولا يُخلط بغيره.**
+   *
+   *  `live` — محطةٌ مسجّلةٌ أعلنت بنفسها أنّ الوقود عندها الآن.
+   *  `scheduled` — اسمٌ في جدول التوزيع الرسميّ لليوم. مقرَّرٌ لا مؤكَّد.
+   *
+   *  والفرقُ بينهما ليس تفصيلاً: البطاقةُ تُقرأ وصاحبُها واقفٌ أمام المضخّة.
+   *  فأن يُقال «متوفّر» عن مقرَّرٍ لم يصل بعدُ كذبةٌ يدفع ثمنَها بالوقوف في
+   *  صفٍّ لا شيءَ في آخره — ويخسرها الناسُ ثقةً لا تُسترجع. */
+  kind: 'live' | 'scheduled';
 }
 
 export interface PassLocation {
@@ -55,23 +67,78 @@ export interface PassLocation {
 const list = (products: FuelProduct[]): string =>
   products.map((p) => PRODUCT_LABELS[p] ?? p).join(' و');
 
-/** الجملةُ التي تظهر على شاشة القفل. قصيرةٌ عمداً: شاشةُ القفل تقصّ. */
+/** الجملةُ التي تظهر على شاشة القفل. قصيرةٌ عمداً: شاشةُ القفل تقصّ.
+ *
+ *  والمقرَّرُ يُقال مقرَّراً: «حسب جدول اليوم» ليست زينةً بل حدُّ الوعد. */
 export function relevantText(s: PassStation): string {
   if (!s.products.length) return s.name;
-  return `${s.name} — ${list(s.products)}`;
+  const body = `${s.name} — ${list(s.products)}`;
+  return s.kind === 'scheduled' ? `${body} (حسب جدول اليوم)` : body;
 }
 
 /** العشرةُ الذين يدخلون البطاقة.
  *
- *  الترتيبُ بالأحدث خبراً: خبرُ ساعةٍ يُصدَّق وخبرُ أمس لا. وتُستبعد محطةٌ بلا
- *  إحداثيّاتٍ أو بلا متوفّرٍ — موقعٌ يُنبّه عن لا شيءٍ هو الإزعاجُ بعينه. */
-export function pickLocations(stations: PassStation[], limit = MAX_LOCATIONS): PassLocation[] {
-  return stations
+ *  ── ثلاثُ قواعدَ بترتيبها ────────────────────────────────────────────────
+ *
+ *  ١) **المؤكَّدُ قبل المقرَّر.** محطةٌ أعلنت بنفسها تسبق اسماً في الجدول،
+ *     مهما تأخّر خبرُها. لأنّ خطأ «متوفّر» أغلى من فوات فرصة.
+ *  ٢) **والأحدثُ خبراً داخل كلّ صنف.** خبرُ ساعةٍ يُصدَّق وخبرُ أمس لا.
+ *  ٣) **ولكلّ مدينةٍ نصيبٌ محفوظ.** «كي نغطّي المحافظة كاملة» — ولو رُتّب
+ *     بالأحدث وحدَه لَابتلعت الرمادي (ستٌّ وثلاثون محطة) العشرةَ كلَّها،
+ *     وخرج صاحبُ الفلوجة ببطاقةٍ لا تنفعه في مدينته. فيُحجز لكلّ مدينةٍ
+ *     اختارها **مقعدٌ على الأقلّ**، ثمّ تُملأ البقيّةُ بالأحدث.
+ *
+ *  وتُستبعد محطةٌ بلا إحداثيّاتٍ أو بلا وقود: موقعٌ يُنبّه عن لا شيءٍ هو
+ *  الإزعاجُ بعينه — وهو ما بُنيت هذه الميزةُ كلُّها ضدَّه. */
+export function pickLocations(
+  stations: PassStation[],
+  limit = MAX_LOCATIONS,
+  /** مدنُ صاحب البطاقة — يُحجز لكلّ واحدةٍ مقعد. فارغةً: لا حجز. */
+  cities: string[] = []
+): PassLocation[] {
+  const cap = Math.max(0, Math.min(limit, MAX_LOCATIONS));
+  const rank = (s: PassStation) => (s.kind === 'live' ? 0 : 1);
+
+  const eligible = stations
     .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng) && s.products.length > 0)
     .slice()
-    .sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0))
-    .slice(0, Math.max(0, Math.min(limit, MAX_LOCATIONS)))
-    .map((s) => ({ latitude: s.lat, longitude: s.lng, relevantText: relevantText(s) }));
+    .sort((a, b) => {
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      return a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0;
+    });
+
+  const chosen: PassStation[] = [];
+  const taken = new Set<string>();
+
+  // أوّلاً: مقعدٌ لكلّ مدينةٍ اختارها، بترتيب اختياره — فأوّلُ مدنه أوّلُها حظّاً.
+  for (const city of cities) {
+    if (chosen.length >= cap) break;
+    const first = eligible.find((s) => s.city === city && !taken.has(s.id));
+    if (first) {
+      chosen.push(first);
+      taken.add(first.id);
+    }
+  }
+
+  // ثمّ البقيّةُ بالترتيب العامّ.
+  for (const s of eligible) {
+    if (chosen.length >= cap) break;
+    if (taken.has(s.id)) continue;
+    chosen.push(s);
+    taken.add(s.id);
+  }
+
+  // والعرضُ يعود إلى الترتيب العامّ: المقعدُ المحجوز يضمن الحضور لا الصدارة.
+  chosen.sort((a, b) => {
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    return a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0;
+  });
+
+  return chosen.map((s) => ({
+    latitude: s.lat,
+    longitude: s.lng,
+    relevantText: relevantText(s),
+  }));
 }
 
 export interface PassOptions {
@@ -119,7 +186,7 @@ function hhmm(d: Date): string {
 /** يبني `pass.json` كاملاً. دالّةٌ خالصةٌ بلا شبكةٍ ولا تشفير — فتُختبر. */
 export function buildPass(o: PassOptions): PassJson {
   const now = o.now ?? new Date();
-  const locations = pickLocations(o.stations);
+  const locations = pickLocations(o.stations, MAX_LOCATIONS, o.cities);
   const withFuel = o.stations.filter((s) => s.products.length > 0);
 
   return {
@@ -181,10 +248,23 @@ export function buildPass(o: PassOptions): PassJson {
         },
         {
           key: 'stations',
-          label: 'المحطات الآن',
-          value: withFuel.length
-            ? withFuel.map((s) => `• ${s.name} (${s.city}) — ${list(s.products)}`).join('\n')
-            : 'لا توجد محطةٌ فيها وقودٌ الآن في مدنك.',
+          label: 'مؤكَّدٌ الآن',
+          value: withFuel.filter((s) => s.kind === 'live').length
+            ? withFuel
+                .filter((s) => s.kind === 'live')
+                .map((s) => `• ${s.name} (${s.city}) — ${list(s.products)}`)
+                .join('\n')
+            : 'لا توجد محطةٌ أعلنت وقوداً الآن في مدنك.',
+        },
+        {
+          key: 'scheduled',
+          label: 'مقرَّرٌ في جدول اليوم',
+          value: withFuel.filter((s) => s.kind === 'scheduled').length
+            ? withFuel
+                .filter((s) => s.kind === 'scheduled')
+                .map((s) => `• ${s.name} (${s.city}) — ${list(s.products)}`)
+                .join('\n') + '\n\nهذه من جدول التوزيع الرسميّ — مقرَّرةٌ لا مؤكَّدة.'
+            : 'لا شيءَ في جدول اليوم لمدنك.',
         },
         { key: 'app', label: 'التطبيق', value: 'muhta.online' },
       ],
