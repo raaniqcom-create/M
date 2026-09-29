@@ -19,17 +19,44 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildPass } from '../lib/wallet.ts';
 
+// ── الشهادةُ الحقيقيّةُ إن وُجدت، وإلّا فذاتيّةٌ للتجربة ───────────────────
+//
+//   CERT_DIR=<مجلّد> node scripts/build-pass.mjs <خرج>
+//
+// ينتظر فيه: `muhta-pass-cert.pem` و`muhta-pass-key.pem` و`wwdr.pem`.
+// وبلا CERT_DIR تُولَّد شهادةٌ ذاتيّةٌ كما كان — فالسكربتُ يعمل على جهازٍ لا
+// شهادةَ فيه، ولا يُلزَم أحدٌ بحمل السرّ ليجرّب البناء.
+const certDir = process.env.CERT_DIR ?? null;
 const out = process.argv[2] ?? '/tmp/pkpass';
 const work = join(out, 'build');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 
-// ── ١ · شهادةٌ موقّعةٌ ذاتيّاً تقوم مقام شهادة Apple ──────────────────────
-execFileSync('openssl', [
-  'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
-  '-keyout', join(out, 'key.pem'), '-out', join(out, 'cert.pem'),
-  '-days', '2', '-subj', '/CN=muhta-local-test',
-], { stdio: 'pipe' });
+// ── ١ · الشهادة: حقيقيّةٌ أو ذاتيّة ──────────────────────────────────────
+let CERT, KEY, WWDR = null;
+if (certDir) {
+  CERT = join(certDir, 'muhta-pass-cert.pem');
+  KEY = join(certDir, 'muhta-pass-key.pem');
+  const w = join(certDir, 'wwdr.pem');
+  try { readFileSync(w); WWDR = w; } catch { /* بلا وسيط — يُقال أدناه */ }
+  // **ولا يُوقَّع بمفتاحٍ ليس مفتاحَها.** فحصٌ واحدٌ يمنع بطاقةً توقَّع
+  // وتُرفض على الجهاز بلا سببٍ ظاهر.
+  const mod = (args) => execFileSync('openssl', args, { stdio: 'pipe' }).toString();
+  const a = mod(['x509', '-in', CERT, '-noout', '-modulus']);
+  const b = mod(['rsa', '-in', KEY, '-noout', '-modulus']);
+  if (a !== b) {
+    console.error('المفتاحُ لا يطابق الشهادة — توقّف.');
+    process.exit(1);
+  }
+} else {
+  CERT = join(out, 'cert.pem');
+  KEY = join(out, 'key.pem');
+  execFileSync('openssl', [
+    'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+    '-keyout', KEY, '-out', CERT,
+    '-days', '2', '-subj', '/CN=muhta-local-test',
+  ], { stdio: 'pipe' });
+}
 
 // ── ٢ · محطاتٌ من الواقع لا من الخيال ────────────────────────────────────
 //
@@ -52,7 +79,7 @@ const stations = [
 
 const pass = buildPass({
   passTypeIdentifier: 'pass.online.muhta.stations',
-  teamIdentifier: 'TEAMIDXXXX',
+  teamIdentifier: process.env.TEAM_ID ?? 'TEAMIDXXXX',
   serialNumber: 'local-test-0001',
   authenticationToken: 'x'.repeat(32),
   webServiceURL: 'https://snlafcvuoxpxcdbtinsy.supabase.co/functions/v1/wallet/',
@@ -89,8 +116,10 @@ writeFileSync(join(work, 'manifest.json'), JSON.stringify(manifest, null, 2));
 // `-noattr` لازمة: Apple ترفض التوقيعَ الحامل لسماتٍ موقَّعة.
 execFileSync('openssl', [
   'smime', '-binary', '-sign',
-  '-signer', join(out, 'cert.pem'),
-  '-inkey', join(out, 'key.pem'),
+  '-signer', CERT,
+  '-inkey', KEY,
+  // والوسيطُ يُضمَّن: بدونه يرفض iOS البطاقةَ ولو صحّ التوقيع — السلسلةُ ناقصة.
+  ...(WWDR ? ['-certfile', WWDR] : []),
   '-in', join(work, 'manifest.json'),
   '-out', join(work, 'signature'),
   '-outform', 'DER', '-noattr',
@@ -111,7 +140,7 @@ if (JSON.stringify(listed) !== JSON.stringify(want)) {
 execFileSync('openssl', [
   'smime', '-verify', '-binary', '-inform', 'DER',
   '-in', join(work, 'signature'), '-content', join(work, 'manifest.json'),
-  '-certfile', join(out, 'cert.pem'), '-noverify', '-out', '/dev/null',
+  '-certfile', CERT, '-noverify', '-out', '/dev/null',
 ], { stdio: 'pipe' });
 
 console.log('✓ بُنيت البطاقة:', pkpass);
@@ -119,4 +148,11 @@ console.log('  ملفّات:', listed.join('، '));
 console.log('  مواقع:', pass.locations.length, '· نصفُ القطر:', pass.maxDistance, 'م');
 for (const l of pass.locations) console.log('   ·', l.relevantText);
 console.log('  التوقيعُ صحيحٌ مقابل الشهادة المحلّيّة.');
-console.log('\n  ولا يُثبَّت على آيفون: الشهادةُ ذاتيّةٌ وiOS يفحص سلسلةَ الثقة.');
+if (certDir) {
+  const who = execFileSync('openssl', ['x509', '-in', CERT, '-noout', '-subject']).toString().trim();
+  console.log('  الموقِّع:', who.replace('subject=', ''));
+  console.log(WWDR ? '  ووسيطُ أبل مضمَّنٌ في التوقيع.' : '  ⚠ بلا وسيط أبل — سيرفضها الجهاز.');
+  console.log('\n  ✅ موقَّعةٌ بشهادةٍ حقيقيّة — تُثبَّت على آيفون.');
+} else {
+  console.log('\n  ولا يُثبَّت على آيفون: الشهادةُ ذاتيّةٌ وiOS يفحص سلسلةَ الثقة.');
+}
