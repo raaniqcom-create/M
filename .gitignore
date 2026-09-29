@@ -48,3 +48,4 @@ graphify-out/.graphify_labels_draft.json
 # حزمُ البناء لا تُتتبَّع — تُبنى في المسار الآليّ
 dist/
 .playwright-mcp/
+*-password.txt
