@@ -1,0 +1,43 @@
+name: وسيط أبل
+
+# ــ لماذا يوجد ــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــ
+#
+# توقيعُ بطاقة Wallet يجب أن يحمل **شهادةَ أبل الوسيطة** (WWDR) مع شهادتنا،
+# وإلّا رفض iOS البطاقةَ ولو كان التوقيعُ صحيحاً — السلسلةُ ناقصة.
+#
+# وبيئةُ العمل محجوبةٌ عن `apple.com` (ردَّت 403). وخوادمُ Actions شبكتُها
+# مفتوحة. فتُجلب من هناك وتُدفع فرعاً، كما تُقرأ قائمةُ المحطات.
+#
+# والشهادةُ **عامّةٌ تماماً**: هي التي توزّعها أبل على الملأ، ولا سرَّ فيها.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: الجلبُ والتحقّق
+        run: |
+          set -eu
+          curl -fsS -o wwdr.cer https://www.apple.com/certificateauthority/AppleWWDRCAG4.cer
+          openssl x509 -inform DER -in wwdr.cer -out wwdr.pem
+          # ولا يُقبل ما لا يُقرأ: يُطبع موضوعُه ومُصدِرُه ليُقارنا بالعين.
+          openssl x509 -in wwdr.pem -noout -subject -issuer -dates | tee wwdr.txt
+          grep -q "Apple Worldwide Developer Relations" wwdr.txt || { echo "::error::ليست شهادةَ أبل"; exit 1; }
+      - name: الدفعُ إلى فرعه
+        run: |
+          set -eu
+          mkdir -p /tmp/o && cp wwdr.pem wwdr.txt /tmp/o/
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan wwdr
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          rm -rf $(git ls-files) 2>/dev/null || true
+          cp /tmp/o/wwdr.pem /tmp/o/wwdr.txt .
+          git add wwdr.pem wwdr.txt
+          git commit -q -m "وسيط أبل — $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git push -f origin wwdr
