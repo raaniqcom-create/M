@@ -52,6 +52,7 @@ import { AdminStats } from '@/components/AdminStats';
 import { readFailure } from '@/lib/fn';
 import { AdminHealth } from '@/components/AdminHealth';
 import { MaintenanceSwitch } from '@/components/MaintenanceSwitch';
+import { WalletPassCard } from '@/components/WalletPassCard';
 import { RationSwitch } from '@/components/RationSwitch';
 import { QuietModeAdmin } from '@/components/QuietModeAdmin';
 import { StationAnnouncePanel } from '@/components/StationAnnouncePanel';
@@ -509,6 +510,9 @@ export default function AdminPage() {
         <div className="mt-4">
           <AdminHealth />
           <MaintenanceSwitch />
+          {/* بطاقةُ Wallet: تُفتح من الرابط لا من ملفٍّ مُرسَل — النوعُ يأتي
+              من الخادم، وبدونه لا يعرفها الآيفون. */}
+          <WalletPassCard />
           {/* قرارُ المحافظة تحت مفاتيح المنصّة: كلاهما رايةٌ تُقلب فتتبدّل
               الواجهةُ للناس كلِّهم، وكلاهما يمرّ بنشرٍ لا بلمسة. */}
           <RationSwitch />
