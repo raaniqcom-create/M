@@ -1,0 +1,4 @@
+subject=CN = Apple Worldwide Developer Relations Certification Authority, OU = G4, O = Apple Inc., C = US
+issuer=C = US, O = Apple Inc., OU = Apple Certification Authority, CN = Apple Root CA
+notBefore=Dec 16 19:36:04 2020 GMT
+notAfter=Dec 10 00:00:00 2030 GMT
