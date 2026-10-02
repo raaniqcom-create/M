@@ -27,16 +27,28 @@ enum CarData {
     static let cacheSeconds: TimeInterval = 180
 
     struct Station {
-        let id: String
+        /// `nil` لصفٍّ من جدول التوزيع — لا محطةَ مسجّلةً تُفتح له.
+        let id: String?
         let name: String
         let city: String
         let lat: Double
         let lng: Double
         let distanceKm: Double
         let products: [String]
-        let confirmedMin: Int
+        /// `nil` حين لم يُؤكّدها أحد — **ولا صفر**.
+        ///
+        /// الصفرُ يمرّ بـ`since(0)` فيُطبع «أُكّد الآن» على محطةٍ لم
+        /// يقل عنها أحدٌ شيئاً — على شاشةٍ تُقرأ أثناء القيادة.
+        let confirmedMin: Int?
         /// `nil` حين تُخفي المحطةُ رقمها ولم تُفتح بوّابةُ المسافر.
         let phone: String?
+        /// وسمُ القاعدة: `live` أو `schedule`.
+        ///
+        /// ويُقرأ الوسمُ نفسُه لا يُستنتَج من فراغ `confirmedMin`: الاستنتاجُ
+        /// يجعل صفّاً مؤكّداً وصل بلا تأكيدٍ يُقرأ «جدول توزيع» خطأً.
+        let source: String
+        /// أُعلن وقودُها في جدول التوزيع، ولم يقل أحدٌ إنّه متاحٌ الآن.
+        var scheduled: Bool { source == "schedule" }
     }
 
     struct Result {
@@ -100,7 +112,10 @@ enum CarData {
         req.setValue(key, forHTTPHeaderField: "apikey")
         req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         req.httpBody = try? JSONSerialization.data(withJSONObject: [
-            "p_lat": lat, "p_lng": lng, "p_limit": 40,
+            // والذراعُ تُطلب: محطاتُ جدول التوزيع غيرُ المسجّلة، موسومةً
+            // بـ`source=schedule` وبلا معرّفٍ ولا تأكيدٍ ولا رقم. وحدُّ المؤكّد
+            // مستقلٌّ في SQL، فلا يزاحمه مجدوَل.
+            "p_lat": lat, "p_lng": lng, "p_limit": 40, "p_schedule": true,
         ])
 
         URLSession.shared.dataTask(with: req) { data, response, _ in
@@ -119,18 +134,29 @@ enum CarData {
                 // **والإحداثيّةُ لا تُستبدل بصفر.** (0,0) نقطةٌ صالحةٌ في المحيط
                 // الأطلسيّ قبالة غانا — فصفٌّ ناقصٌ كان يصير محطةً على بُعد
                 // خمسة آلاف كيلومتر، ويُسلَّم دليلاً إلى خرائط آبل. فيُسقَط.
-                guard let id = o["id"] as? String, let name = o["name"] as? String,
+                //
+                // والمعرّفُ لم يعد شرطاً: صفُّ الجدول بلا محطةٍ مسجّلةٍ تُفتح له،
+                // واشتراطُه كان سيُسقط الذراعَ كلّها صامتاً. والاسمُ والمكانُ
+                // شرطان كما كانا.
+                guard let name = o["name"] as? String,
                       let lat = o["lat"] as? Double, let lng = o["lng"] as? Double else { return nil }
                 return Station(
-                    id: id,
+                    id: o["id"] as? String,
                     name: name,
                     city: o["city"] as? String ?? "",
                     lat: lat,
                     lng: lng,
                     distanceKm: o["distance_km"] as? Double ?? 0,
                     products: o["products"] as? [String] ?? [],
-                    confirmedMin: o["confirmed_min"] as? Int ?? 0,
-                    phone: o["phone"] as? String)
+                    // ── ولا `?? 0` هنا ──────────────────────────────────
+                    //
+                    // صفُّ الجدول يردُ `null`، والصفرُ يُطبع «أُكّد الآن».
+                    // فالفراغُ يُحمَل فراغاً إلى الشاشة، وهو وسمُ `scheduled`.
+                    confirmedMin: o["confirmed_min"] as? Int,
+                    phone: o["phone"] as? String,
+                    // والافتراضيّ `live`: حزمةٌ قديمةٌ تنادي قاعدةً أقدم لا تردّ العمود،
+                    // وغيابُه يعني مؤكّداً — وهو السلوكُ القائم.
+                    source: o["source"] as? String ?? "live")
             }
 
             let result = Result(stations: stations, outOfRange: outOfRange, error: nil)

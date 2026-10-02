@@ -67,24 +67,36 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
         // الأنواعُ من البيانات لا من قائمةٍ ثابتة: نوعٌ لا محطةَ له لا يُعرض،
         // فلا يقود ضغطُه إلى «لا توجد محطة». أداةُ تصفيةٍ لا تعرض خياراً فارغاً.
+        //
+        // ── وعددان لا عدد ──────────────────────────────────
+        //
+        // «محسن · ٧» عقدٌ قائم: السبعةُ محطاتٌ **أكّدت**. فعددُ الزرّ
+        // يبقى عددَ المؤكّد وحدَه، ونوعٌ لا مؤكّدَ فيه يُكتب «جدول» لا صفراً.
         var counts: [String: Int] = [:]
+        var planned: [String: Int] = [:]
         for station in result.stations {
-            for product in station.products { counts[product, default: 0] += 1 }
+            for product in station.products {
+                if station.scheduled { planned[product, default: 0] += 1 }
+                else { counts[product, default: 0] += 1 }
+            }
         }
 
-        let available = CarProducts.order.filter { (counts[$0] ?? 0) > 0 }
+        let available = CarProducts.order.filter { (counts[$0] ?? 0) > 0 || (planned[$0] ?? 0) > 0 }
         guard !available.isEmpty else {
             return CPInformationTemplate(
                 title: "المحطة التقنية",
                 layout: .leading,
-                items: [CPInformationItem(title: "لا محطةَ أكّدت توفّرَ وقودٍ الآن قربك.",
-                                          detail: "جرّب بعد قليل.")],
+                items: [CPInformationItem(
+                    title: "لا محطةَ أكّدت توفّرَ وقودٍ الآن قربك،",
+                    detail: "ولا محطةَ في جدول التوزيع اليوم. جرّب بعد قليل.")],
                 actions: [reloadAction()])
         }
 
         // سقفُ الشبكة ثمانية، وأنواعُ الوقود سبعة — فتسع كلُّها.
         let buttons: [CPGridButton] = available.prefix(8).map { key in
-            CPGridButton(titleVariants: ["\(CarProducts.label(key)) · \(counts[key] ?? 0)",
+            let sure = counts[key] ?? 0
+            let tail = sure > 0 ? "\(sure)" : "جدول"
+            return CPGridButton(titleVariants: ["\(CarProducts.label(key)) · \(tail)",
                                          CarProducts.label(key)],
                          image: Self.pump) { [weak self] _ in
                 self?.showStations(product: key, from: result)
@@ -97,14 +109,28 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         return grid
     }
 
+    /// سطرُ الطزاجة بجانب الاسم — ثابتٌ منفصلٌ لا فرعٌ داخل `since`.
+    ///
+    /// فـ`since` تصف زمناً مضى منذ تأكيد، وصفُّ الجدول لا تأكيدَ له أصلاً.
+    /// وتعديلٌ لاحقٌ على صيغة `since` لا يجوز أن يتسرّب إلى هذا.
+    private static func freshness(_ station: CarData.Station) -> String {
+        if station.scheduled { return "جدول التوزيع — غيرُ مؤكّدٍ الآن" }
+        return CarData.since(station.confirmedMin ?? 0)
+    }
+
     // MARK: - المحطات
 
     private func showStations(product: String, from result: CarData.Result) {
-        let mine = result.stations.filter { $0.products.contains(product) }
+        //
+        // ── وسقفُ القالب اثنتا عشرة نقطة، والمؤكّدُ يُسكَب أوّلاً كاملاً ──
+        //
+        // فعند اثنتَي عشرةً مؤكّدةً لا يظهر مجدوَلٌ — **وذاك صوابٌ لا نقص**.
+        let sure = result.stations.filter { $0.products.contains(product) && !$0.scheduled }
+        let soon = result.stations.filter { $0.products.contains(product) && $0.scheduled }
+        let mine = Array(sure.prefix(12)) + Array(soon.prefix(max(0, 12 - sure.count)))
         guard !mine.isEmpty else { return }
 
-        // سقفُ القالب اثنتا عشرة نقطة.
-        let points: [CPPointOfInterest] = mine.prefix(12).map { station in
+        let points: [CPPointOfInterest] = mine.map { station in
             let placemark = MKPlacemark(coordinate: CLLocationCoordinate2D(
                 latitude: station.lat, longitude: station.lng))
             let item = MKMapItem(placemark: placemark)
@@ -114,12 +140,17 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 location: item,
                 title: station.name,
                 subtitle: "\(CarData.km(station.distanceKm)) · \(station.city)",
-                summary: CarData.since(station.confirmedMin),
+                // والتحفّظُ هنا — `summary` يُقرأ بجانب الاسم في القائمة،
+                // لا `detailSummary` خلفَ ضغطة. وثابتٌ منفصلٌ لا فرعٌ داخل `since`:
+                // فتعديلٌ لاحقٌ على `since` لا يتسرّب إليه.
+                summary: Self.freshness(station),
                 detailTitle: station.name,
                 detailSubtitle: CarProducts.join(station.products),
-                detailSummary: station.phone == nil
-                    ? "هذه المحطة لا تنشر رقمها"
-                    : CarData.since(station.confirmedMin),
+                detailSummary: station.scheduled
+                    ? "محطةٌ غيرُ مسجّلةٍ عندنا — لا نملك رقمَها"
+                    : station.phone == nil
+                        ? "هذه المحطة لا تنشر رقمها"
+                        : CarData.since(station.confirmedMin ?? 0),
                 pinImage: nil)
 
             // والطريقُ يفتح ويز على شاشة السيّارة. انظر `navigate`.
