@@ -118,5 +118,48 @@ for (const spot of SPOTS) {
   console.log(`  ${spot.label}: ${rows.length} محطة، فُتح منها ${opened} رقماً مخفيّاً`);
 }
 
+// ── وذراعُ الجدول: صفٌّ بلا صاحبٍ لا يُعطي رقماً ولا معرّفاً ─────
+//
+// محطاتُ جدول التوزيع ليست مسجّلةً عندنا، فلا صاحبَ وعدناه ولا صفحةَ تُفتح.
+// وثلاثُ `null` هي العقد: `phone` و`id` و`confirmed_min`. وآخرُها أخطرُها —
+// `CarData.swift:131` يقرأ `confirmed_min ?? 0`، والصفرُ يُطبع «أُكّد الآن».
+for (const spot of SPOTS) {
+  let rows;
+  try {
+    rows = await rpc('car_nearby', { p_lat: spot.lat, p_lng: spot.lng, p_limit: 40, p_schedule: true });
+  } catch (e) {
+    assert(false, `p_schedule غيرُ مقبولٍ في car_nearby — الذراعُ لم تُهاجَر (${e.message.slice(0, 90)})`);
+    break;
+  }
+
+  const planned = rows.filter((r) => r.source === 'schedule');
+  for (const row of planned) {
+    assert(row.phone === null, `${row.name}: صفُّ جدولٍ أعطى رقماً — ولا صاحبَ له`);
+    assert(row.id === null, `${row.name}: صفُّ جدولٍ أعطى معرّفاً — ولا صفحةَ تُفتح له`);
+    assert(
+      row.confirmed_min === null,
+      `${row.name}: صفُّ جدولٍ أعطى confirmed_min=${row.confirmed_min} — وiOS يطبعه «أُكّد الآن»`
+    );
+    assert(
+      row.lat !== null && row.lng !== null,
+      `${row.name}: صفُّ جدولٍ بلا إحداثيٍّ — وأندرويد يعمى عليه`
+    );
+  }
+
+  // وبلا طلبٍ لا تردّ الذراعُ شيئاً — وهو عقدُ الحزم المنشورة.
+  const bare = await rpc('car_nearby', { p_lat: spot.lat, p_lng: spot.lng, p_limit: 40 });
+  assert(
+    !bare.some((r) => r.source === 'schedule'),
+    `${spot.label}: الذراعُ ردّت صفوفاً بلا p_schedule — والحزمُ المنشورةُ تكذب`
+  );
+  // والمؤكّدُ لا يُزاحَم: فتحُ الجدول لا يُنقص صفّاً واحداً منه.
+  assert(
+    rows.filter((r) => r.source === 'live').length === bare.length,
+    `${spot.label}: فتحُ الجدول أنقص المؤكّدَ (${bare.length} ← ${rows.filter((r) => r.source === 'live').length})`
+  );
+
+  console.log(`  ${spot.label}: ${planned.length} صفَّ جدولٍ، ${bare.length} مؤكّدة`);
+}
+
 console.log(failed ? `\n${failed} من ${checks} فحصاً سقط.` : `\n${checks} فحصاً — كلُّها سليمة.`);
 process.exit(failed ? 1 : 0);

@@ -89,24 +89,39 @@ public final class ProductScreen extends Screen {
 
         List<CarData.Station> stations = data == null ? new ArrayList<>() : data.stations;
 
-        // كم محطةً لكلّ نوع، بترتيب `PRODUCT_ORDER`.
+        // ── عددان لا عدد ────────────────────────────────────
+        //
+        // «محسن · ٧» عقدٌ قائم: السبعةُ محطاتٌ **أكّدت**. فعددُ الزرّ
+        // يبقى عددَ المؤكّد وحدَه، والمجدوَلُ يُقال بكلمةٍ بعدَه —
+        // ولا يُجمعان في رقمٍ واحدٍ يُقرأ تأكيداً.
+        //
+        // ونوعٌ لا مؤكّدَ فيه يُكتب «جدول التوزيع» لا «٠ محطة».
         Map<String, Integer> counts = new LinkedHashMap<>();
-        for (String key : Products.ORDER) counts.put(key, 0);
+        Map<String, Integer> planned = new LinkedHashMap<>();
+        for (String key : Products.ORDER) {
+            counts.put(key, 0);
+            planned.put(key, 0);
+        }
         for (CarData.Station s : stations) {
+            Map<String, Integer> into = s.scheduled ? planned : counts;
             for (String p : s.products) {
-                Integer c = counts.get(p);
-                if (c != null) counts.put(p, c + 1);
+                Integer c = into.get(p);
+                if (c != null) into.put(p, c + 1);
             }
         }
 
         ItemList.Builder list = new ItemList.Builder();
         int shown = 0;
         for (Map.Entry<String, Integer> e : counts.entrySet()) {
-            if (e.getValue() == 0) continue;
             final String key = e.getKey();
+            int sure = e.getValue();
+            int soon = planned.getOrDefault(key, 0);
+            if (sure == 0 && soon == 0) continue;
+            String text = sure > 0 ? sure + " محطة" : "جدول التوزيع";
+            if (sure > 0 && soon > 0) text += " · و" + soon + " في جدول التوزيع";
             list.addItem(new Row.Builder()
                     .setTitle(Products.label(key))
-                    .addText(e.getValue() + " محطة")
+                    .addText(text)
                     .setBrowsable(true)
                     .setOnClickListener(() ->
                             getScreenManager().push(new StationsScreen(getCarContext(), key)))
@@ -116,7 +131,8 @@ public final class ProductScreen extends Screen {
 
         if (shown == 0) {
             return new MessageTemplate.Builder(
-                    "لا محطةَ أكّدت توفّرَ وقودٍ الآن قربك.\nجرّب بعد قليل.")
+                    "لا محطةَ أكّدت توفّرَ وقودٍ الآن قربك، ولا محطةَ في جدول التوزيع اليوم.
+جرّب بعد قليل.")
                     .setTitle("المحطة التقنية")
                     .setHeaderAction(Action.APP_ICON)
                     .setActionStrip(strip)

@@ -45,17 +45,30 @@ final class StationScreen extends Screen {
         Pane.Builder pane = new Pane.Builder()
                 .addRow(new Row.Builder()
                         .setTitle(station.city)
-                        .addText(CarData.km(station.distanceKm) + " · " + CarData.since(station.confirmedMin))
+                        .addText(station.scheduled
+                                ? CarData.km(station.distanceKm)
+                                : CarData.km(station.distanceKm) + " · " + CarData.since(station.confirmedMin))
                         .build())
+                // ── وعنوانُ الصفّ يتبدّل، لا الحاشيةُ وحدَها ────────────
+                //
+                // «المتوفّر الآن» دعوى، وحاشيةٌ تنقضها تُقرأ بعدَها أو لا
+                // تُقرأ. فالتحفّطُ في موضع الدعوى نفسِه.
                 .addRow(new Row.Builder()
-                        .setTitle("المتوفّر الآن")
-                        .addText(Products.join(station.products))
+                        .setTitle(station.scheduled
+                                ? "مُعلَنٌ في جدول التوزيع"
+                                : "المتوفّر الآن")
+                        .addText(station.scheduled
+                                ? Products.join(station.products) + " — لم يؤكّده أحدٌ الآن"
+                                : Products.join(station.products))
                         .build());
 
         if (station.phone == null) {
+            // ومحطةُ الجدول ليست مسجّلةً عندنا أصلاً — ولا رقمَ أخفاه صاحبٌ.
             pane.addRow(new Row.Builder()
-                    .setTitle("لا رقم معلن")
-                    .addText("هذه المحطة لا تنشر رقمها")
+                    .setTitle(station.scheduled ? "محطةٌ غيرُ مسجّلة" : "لا رقم معلن")
+                    .addText(station.scheduled
+                            ? "لا نملك رقمَها، ووقودُها من جدول التوزيع"
+                            : "هذه المحطة لا تنشر رقمها")
                     .build());
         }
 

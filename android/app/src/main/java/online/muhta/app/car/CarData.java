@@ -58,6 +58,7 @@ final class CarData {
 
     /** صفُّ محطةٍ كما تردّه القاعدة. */
     static final class Station {
+        /** {@code null} لصفٍّ من جدول التوزيع — لا محطةَ مسجّلةً تُفتح له. */
         final String id;
         final String name;
         final String city;
@@ -68,9 +69,17 @@ final class CarData {
         final int confirmedMin;
         /** {@code null} حين تُخفي المحطةُ رقمها ولم تُفتح بوّابةُ المسافر. */
         final String phone;
+        /**
+         * أُعلن وقودُها في جدول التوزيع، ولم يقل أحدٌ إنّه متاحٌ الآن.
+         *
+         * <p>و{@code confirmedMin} لا تُقرأ لها ألبتّة: القاعدةُ تردّ {@code null}،
+         * والصفرُ يُطبع «أُكّد الآن» على ما لم يُأكّده أحد.
+         */
+        final boolean scheduled;
 
         Station(String id, String name, String city, double lat, double lng,
-                double distanceKm, List<String> products, int confirmedMin, String phone) {
+                double distanceKm, List<String> products, int confirmedMin, String phone,
+                boolean scheduled) {
             this.id = id;
             this.name = name;
             this.city = city;
@@ -80,6 +89,7 @@ final class CarData {
             this.products = products;
             this.confirmedMin = confirmedMin;
             this.phone = phone;
+            this.scheduled = scheduled;
         }
     }
 
@@ -184,6 +194,10 @@ final class CarData {
             body.put("p_lat", lat);
             body.put("p_lng", lng);
             body.put("p_limit", 40);
+            // والذراعُ تُطلب: محطاتُ جدول التوزيع غيرُ المسجّلة، موسومةً
+            // بـ`source=schedule` وبلا معرّفٍ ولا تأكيدٍ ولا رقم. وحدُّ المؤكّد
+            // مستقلٌّ في SQL، فلا يزاحمه مجدوَل.
+            body.put("p_schedule", true);
             try (OutputStream os = c.getOutputStream()) {
                 os.write(body.toString().getBytes(StandardCharsets.UTF_8));
             }
@@ -204,17 +218,43 @@ final class CarData {
                 JSONObject o = arr.getJSONObject(i);
                 JSONArray p = o.optJSONArray("products");
                 List<String> products = new ArrayList<>();
-                if (p != null) for (int j = 0; j < p.length(); j++) products.add(p.getString(j));
+                if (p != null) for (int j = 0; j < p.length(); j++) products.add(p.optString(j, ""));
+
+                // ── ولا {@code getDouble} على حقلٍ قد يكون فارغاً ─────────────
+                //
+                // {@code getDouble} ترمي على {@code null}، والرميةُ تصعد إلى
+                // {@code catch} في {@code load} — **فصفٌّ واحدٌ بلا إحداثيٍّ يمحو
+                // الأربعين**: شاشةٌ تقول «تعذّر الاتّصال» والشبكةُ سليمةٌ
+                // والجوابُ وصل. و{@code stations.lat} قابلةٌ للفراغ منذ 20260819b،
+                // فالعطبُ قابلٌ للوقوع **اليوم** وبلا جدول.
+                //
+                // ولا يُستبدل الإحداثيُّ بصفر: (٠،٠) نقطةٌ في الأطلسيّ قبالة
+                // غانا، وطريقٌ إلى المكان الخطأ أسوأُ من لا طريق. فيُسقط الصفُّ
+                // وحدَه — والأربعون تبقى.
+                if (o.isNull("lat") || o.isNull("lng")) continue;
+                double sLat = o.optDouble("lat", Double.NaN);
+                double sLng = o.optDouble("lng", Double.NaN);
+                if (Double.isNaN(sLat) || Double.isNaN(sLng)) continue;
+
+                String name = o.optString("name", "");
+                if (name.isEmpty()) continue;
+
+                boolean scheduled = "schedule".equals(o.optString("source", "live"));
+                double dKm = o.isNull("distance_km")
+                        ? haversineKm(lat, lng, sLat, sLng)
+                        : o.optDouble("distance_km", haversineKm(lat, lng, sLat, sLng));
+
                 out.add(new Station(
-                        o.getString("id"),
-                        o.getString("name"),
+                        o.isNull("id") ? null : o.optString("id", null),
+                        name,
                         o.optString("city", ""),
-                        o.getDouble("lat"),
-                        o.getDouble("lng"),
-                        o.getDouble("distance_km"),
+                        sLat,
+                        sLng,
+                        dKm,
                         products,
-                        o.optInt("confirmed_min", 0),
-                        o.isNull("phone") ? null : o.getString("phone")));
+                        o.isNull("confirmed_min") ? 0 : o.optInt("confirmed_min", 0),
+                        o.isNull("phone") ? null : o.optString("phone", null),
+                        scheduled));
             }
             return out;
         } finally {
