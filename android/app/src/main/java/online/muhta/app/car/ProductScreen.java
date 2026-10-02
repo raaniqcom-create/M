@@ -131,8 +131,7 @@ public final class ProductScreen extends Screen {
 
         if (shown == 0) {
             return new MessageTemplate.Builder(
-                    "لا محطةَ أكّدت توفّرَ وقودٍ الآن قربك، ولا محطةَ في جدول التوزيع اليوم.
-جرّب بعد قليل.")
+                    "لا محطةَ أكّدت توفّرَ وقودٍ الآن قربك، ولا محطةَ في جدول التوزيع اليوم.\nجرّب بعد قليل.")
                     .setTitle("المحطة التقنية")
                     .setHeaderAction(Action.APP_ICON)
                     .setActionStrip(strip)
