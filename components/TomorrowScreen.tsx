@@ -366,9 +366,15 @@ export function TomorrowScreen() {
                             )}
                           </td>
                           <td className="py-1.5 pl-1 text-left align-middle">
-                            {r.source === 'station' && (
+                            {/* ومصدرُ الخبر يُقال لا يُستنتج من غياب شارة —
+                                كما في لوحة الجدول. */}
+                            {r.source === 'station' ? (
                               <span className="inline-block rounded-full bg-white/20 px-1.5 text-[9px] font-bold">
                                 المنصّة {MARK[r.state]}
+                              </span>
+                            ) : (
+                              <span className="inline-block rounded-full bg-white/10 px-1.5 text-[9px] font-bold text-white/75">
+                                جدول التوزيع
                               </span>
                             )}
                           </td>
@@ -417,7 +423,8 @@ export function TomorrowScreen() {
             وصولاً وتبلغ من لم يقصدها — السطحَ الوحيد الذي يقول الخبرَ بلا
             تحفّظه. وجملتان مختلفتان عن الشيء نفسِه أسوأُ من جملةٍ واحدة. */}
         <p className="mt-4 max-w-[19rem] text-[10.5px] leading-relaxed text-white/60">
-          جدولٌ مُعلَنٌ مسبقاً وقد يتغيّر.
+          جدولٌ مُعلَنٌ مسبقاً وقد يتغيّر. وما وُسم «جدول التوزيع» محطةٌ غيرُ مسجّلةٍ
+          عندنا — أُعلن وقودُها ولم يؤكّد أحدٌ توفّرَه الآن.
         </p>
       </div>
     </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { ScheduleBoard } from '@/components/ScheduleBoard';
 import { SpinnerIcon, FuelIcon } from '@/components/icons';
 import { readFailure, withDeadline } from '@/lib/fn';
@@ -18,6 +19,16 @@ import {
   loadSchedule,
   type BoardGroup,
 } from '@/lib/scheduleData';
+
+// ليفلت يلمس `window` عند الاستيراد، فلا يُرسم على الخادم — نمطُ `app/page.tsx`.
+const ScheduleMap = dynamic(() => import('@/components/ScheduleMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[55vh] items-center justify-center rounded-2xl bg-brand-50">
+      <SpinnerIcon className="h-6 w-6 text-brand" />
+    </div>
+  ),
+});
 
 /** صفحةُ جدول الوقود.
  *
@@ -37,6 +48,8 @@ export default function SchedulePage() {
   // أعاد `setDay` تشغيلَ الأثر بنفسه.
   const flip = boardDate();
   const [day, setDay] = useState(flip);
+  /** الجدولُ يجيب «أيُّها»، والخريطةُ تجيب «أين». */
+  const [view, setView] = useState<'list' | 'map'>('list');
 
   useEffect(() => {
     void (async () => {
@@ -101,7 +114,32 @@ export default function SchedulePage() {
           </div>
         )}
 
-        {groups && <ScheduleBoard groups={groups} day={day} off={off} />}
+        {/* ── والقائمةُ أوّلاً دائماً ──────────────────────────────────────
+            من فتح `/schedule` يبحث عن اسم منطقته لا عن بقعةٍ على بلاطة.
+            والخريطةُ تجيب سؤالاً ثانياً — «وأين هي؟» — وأكثرُ صفوف الجدول
+            محطاتٌ لا صفحةَ لها، فالسؤالُ الثاني بلا جوابٍ بدونها.
+
+            والزرُّ يُخفى حين لا صفوف: حالتا «لا جدولَ بعد» و«أُوقف» تبقيان
+            على شكلهما، ولا يُعرض تبديلٌ بين فارغين. */}
+        {groups && groups.length > 0 && (
+          <div className="mb-3 flex gap-1 rounded-xl bg-slate-100 p-1">
+            {(['list', 'map'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setView(v)}
+                className={`flex-1 rounded-lg py-1.5 text-[12px] font-extrabold ${
+                  view === v ? 'bg-white text-brand-900 shadow-soft' : 'text-slate-500'
+                }`}
+              >
+                {v === 'list' ? 'الجدول' : 'الخريطة'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {groups && view === 'map' && <ScheduleMap rows={groups.flatMap((g) => g.rows)} />}
+        {groups && view === 'list' && <ScheduleBoard groups={groups} day={day} off={off} />}
       </div>
 
       <a href="/" className="btn-ghost mt-6 w-full text-center">

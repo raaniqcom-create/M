@@ -80,8 +80,19 @@ function Row({ r }: { r: BoardRow }) {
         )}
       </td>
       <td className="py-2.5 pl-1.5 text-left">
-        {r.source === 'station' && (
+        {/* ── ومصدرُ الخبر يُقال، لا يُستنتج من غياب شارة ────────────────────
+            كانت «المنصّة» تُرسم لصفّها ويُترك صفُّ الجدول عارياً — فالفرقُ
+            يُقرأ من **نقصٍ** لا من كلمة. ومن لا محطةَ منصّةٍ في مدينته لا يرى
+            نقصاً أصلاً، فلا يعرف أنّ ثمّ فرقاً.
+
+            والرماديُّ لا الأصفر: الأصفرُ لونُ شارة «متوقّع» بجانبها، ولو
+            تلوّنتا لوناً واحداً قُرئتا شيئاً واحداً — وهذه تقول «من قاله»،
+            وتلك تقول «ماذا قال». والرماديُّ يصحّ في الحالات الثلاث: صفُّ
+            الجدول قد يُوسَم «نفد» بعلامة مشغّل (`applyOverrides`). */}
+        {r.source === 'station' ? (
           <span className="mb-0.5 inline-block rounded-full bg-brand-50 px-1.5 py-px text-[9.5px] font-extrabold text-brand-700">المنصّة</span>
+        ) : (
+          <span className="mb-0.5 inline-block rounded-full bg-slate-100 px-1.5 py-px text-[9.5px] font-extrabold text-slate-600">جدول التوزيع</span>
         )}
         <span className={`block w-fit rounded-full px-2 py-0.5 text-[10px] font-bold ${s.cls}`}>{s.text}</span>
       </td>
@@ -210,7 +221,8 @@ export function ScheduleBoard({
           صعدت إلى الصدر، ولا تُقال مرّتين في شاشةٍ واحدة. */}
       <p className="px-1 text-[11px] leading-relaxed text-slate-400">
         <b className="text-brand-700">محطاتُ المنصّة</b> تُحدّث حالتَها بنفسها — افتح صفحتها
-        لترى ما عندها الآن. وما جاء من <b>جدول التوزيع</b> اسمٌ وصلنا، لا نملك عنه أكثر.
+        لترى ما عندها الآن. وما وُسم <b>جدول التوزيع</b> محطةٌ غيرُ مسجّلةٍ عندنا: أُعلن
+        وقودُها رسميّاً في الجدول، <b>ولم يؤكّد أحدٌ أنّه متاحٌ الآن</b>.
       </p>
     </div>
   );
