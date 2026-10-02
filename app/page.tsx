@@ -29,6 +29,7 @@ import { AlertsPrompt } from '@/components/AlertsPrompt';
 import { useAlertChoice, useFollowedStations } from '@/lib/alerts';
 import { TripAsk } from '@/components/TripAsk';
 import { UnregisteredBoard } from '@/components/UnregisteredBoard';
+import { SchedulePlaceCards } from '@/components/SchedulePlaceCards';
 import { AvailabilityPopup } from '@/components/AvailabilityPopup';
 import { useOpenAnnouncements } from '@/lib/announcements';
 
@@ -934,6 +935,17 @@ export default function HomePage() {
                   />
                 </div>
               ))}
+
+              {/* ــ ومحطاتُ الجدول غيرُ المسجّلة: برتقاليّةٌ بينها ــــــــــــــــ
+                *
+                *  موضعُها بعد المؤكَّد لا قبله: فوقها محطاتٌ قالت بنفسها إنّ
+                *  عندها وقوداً الآن، وهذه لم يقل عنها أحدٌ شيئاً — وترتيبُ
+                *  «المؤكَّدُ أوّلاً» هو ترتيبُ شاشة السيارة والخريطة نفسُه.
+                *
+                *  وهي في القائمة لا في قسمٍ مطويّ: من لا محطةَ مسجّلةً في
+                *  مدينته كان يرى قائمةً فارغةً، وفي جدول اليوم اسمُ محطةٍ
+                *  عنده. */}
+              <SchedulePlaceCards cities={showAll ? null : myCities} product={filters.product} query={query} />
 
               {/* متوقّع — بطاقةٌ واحدة لا بطاقةٌ لكلّ وعد: الاسمُ وموعدُه، وضغطُه يفتحها. */}
               {tiers!.expected.length > 0 && (
