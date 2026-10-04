@@ -9,8 +9,17 @@ const ok = (label, fn) => {
   console.log(`  ✓ ${label}`);
 };
 
-const form = readFileSync(new URL('../components/WashRegisterForm.tsx', import.meta.url), 'utf8');
-const dir = readFileSync(new URL('../components/WashDirectory.tsx', import.meta.url), 'utf8');
+// ── وتُسوّى نهاياتُ الأسطر قبل المطابقة ──────────────────────
+//
+// بعضُ المطابقات أدناه تعبر سطراً، وgit يسلّم النسخةَ العاملة على ويندوز
+// بنهايةٍ من حرفين. فكان هذا الفحصُ أخضرَ في CI وأحمرَ على حاسبة
+// صاحب المنصّة بلا سببٍ في الشيفرة — وفحصٌ يختلف باختلاف الحاسبة
+// يُتجاهَل، ثمّ يُتجاهَل ما يمسكه معه.
+const read = (f) =>
+  readFileSync(new URL(f, import.meta.url), 'utf8').split(String.fromCharCode(13)).join('');
+
+const form = read('../components/WashRegisterForm.tsx');
+const dir = read('../components/WashDirectory.tsx');
 
 ok('حدُّ السوق المدفوع مئةٌ لا ألف', () => {
   assert.match(dir, /const PAID_REACH = 100;/);
