@@ -135,6 +135,16 @@ export function WashRegisterForm() {
   // والشريطُ وُضع أصلاً «كي لا يسجل و يتفاجئ بالاسعار» — ورقمٌ أعلى من
   // الحقيقة يُنفّر قبل التسجيل كما يُفاجئ بعده.
   const onTrial = promo === 'free' && (cfg?.trial_days ?? 0) > 0;
+  /** وأرخصُ باقةٍ بلا ثمن: عرضُ الإطلاق — فالشريطُ يقول «مجّاناً» لا «0». */
+  const freeNow = (cheapest?.price_iqd ?? -1) === 0;
+  /** آخرُ موعدٍ للانضمام، مكتوباً للناس. والأرقامُ لاتينيّةٌ كما في المنصّة كلّها. */
+  const launchDay = cfg
+    ? new Date(cfg.launch_until + 'T00:00:00').toLocaleDateString('ar-IQ-u-nu-latn', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : '';
   /** ما يُدفع في أوّل شهر — عرضُ الإطلاق إن كان أقلّ، وإلّا سعرُ الباقة. */
   const dueNow =
     cheapest && !onTrial
@@ -505,10 +515,10 @@ export function WashRegisterForm() {
         <div className="-mt-1 rounded-xl border border-brand-100 bg-brand-50 px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11.5px] font-bold text-brand-900">
-              {onTrial ? 'أوّل فترة' : after ? 'تدفع الآن' : 'الاشتراك الحالي'}
+              {freeNow ? 'اشتراكُ مغسلتك' : onTrial ? 'أوّل فترة' : after ? 'تدفع الآن' : 'الاشتراك الحالي'}
             </span>
             <span className="flex items-baseline gap-1 text-brand-800">
-              {onTrial ? (
+              {freeNow || onTrial ? (
                 <b className="text-[17px] font-black leading-none">مجّاناً</b>
               ) : (
                 <>
@@ -521,7 +531,12 @@ export function WashRegisterForm() {
             </span>
           </div>
           {/* وما بعده يُذكر صريحاً — إخفاؤه تفاجؤٌ مؤجَّلٌ لا وفرُ كلمات. */}
-          {onTrial ? (
+          {freeNow ? (
+            <p className="mt-1 text-[11px] font-semibold text-brand-800/80">
+              {limitLabel(Number(cheapest.features?.booking_monthly_limit ?? 0), 'حجزاً')} في الشهر · والتسجيلُ المجّانيّ حتى{' '}
+              {launchDay}
+            </p>
+          ) : onTrial ? (
             <p className="mt-1 text-[11px] font-semibold text-brand-800/80">
               {cfg!.trial_days} يوماً مجّاناً — مدينتك ضمن عرض الانطلاق · ثمّ{' '}
               {iqd(cheapest.price_iqd)} شهريّاً

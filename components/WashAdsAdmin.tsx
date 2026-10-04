@@ -264,7 +264,7 @@ export function WashAdsAdmin({ washes }: { washes: CarWash[] }) {
           </div>
           <div>
             <label htmlFor="ad-url" className="label text-[11px]">الرابط</label>
-            <input id="ad-url" type="text" value={form.url} onChange={(e) => set({ url: e.target.value })} className="field py-2 text-sm" placeholder="https://… أو /wash/detail/?id=…" dir="ltr" />
+            <input id="ad-url" type="text" value={form.url} onChange={(e) => set({ url: e.target.value })} className="field py-2 text-sm" placeholder="https://… أو /wash/معرّف-المغسلة/" dir="ltr" />
           </div>
           <div>
             <label htmlFor="ad-wash" className="label text-[11px]">المحطة{form.kind === 'station' ? ' *' : ''}</label>

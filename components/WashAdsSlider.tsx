@@ -9,7 +9,7 @@ export const adHref = (ad: Pick<WashAd, 'url' | 'wash_id'>): string => {
     if (value.startsWith('/') && !value.startsWith('//')) return value;
     try { const u = new URL(value); if (u.protocol === 'https:' || u.protocol === 'http:') return u.href; } catch { /* Use detail fallback. */ }
   }
-  return ad.wash_id ? `/wash/detail/?id=${encodeURIComponent(ad.wash_id)}` : '/wash/';
+  return ad.wash_id ? `/wash/${encodeURIComponent(ad.wash_id)}/` : '/wash/';
 };
 
 /** Manual carousel: no surprise movement while reading or keyboard navigation. */

@@ -538,7 +538,7 @@ export function WashAdmin() {
                     واتساب
                   </a>
                   {w.status === 'approved' && (
-                    <a href={`/wash/detail/?id=${w.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[38px] items-center gap-1.5 text-brand">
+                    <a href={`/wash/${w.id}/`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[38px] items-center gap-1.5 text-brand">
                       <EyeIcon className="h-4 w-4" />
                       معاينة
                     </a>

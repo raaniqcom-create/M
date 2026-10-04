@@ -250,8 +250,11 @@ export function WashSubscriptionScreen() {
             ))}
           </select>
         )}
+        {/* وباقةٌ بثمنٍ صفرٍ لا تاريخَ لها — وتاريخٌ مكتوبٌ لما لا ينتهي كذب. */}
         <p className="mt-2 text-[12px] text-slate-600">
-          {left === null ? 'لم يُفعَّل الاشتراك بعد' : left >= 0 ? `فعّال حتى ${until} — بقي ${left} يوماً` : `انتهى في ${until} — جدّد الاشتراك`}
+          {(chosen?.price_iqd ?? -1) === 0
+            ? 'اشتراكُك مجّانيٌّ — بلا تاريخِ انتهاء'
+            : left === null ? 'لم يُفعَّل الاشتراك بعد' : left >= 0 ? `فعّال حتى ${until} — بقي ${left} يوماً` : `انتهى في ${until} — جدّد الاشتراك`}
         </p>
         {open?.method === 'later' ? (
           <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-[12px] leading-relaxed text-amber-900">

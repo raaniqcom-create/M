@@ -36,7 +36,7 @@ import {
 } from '@/lib/wash';
 import { seenWash } from '@/lib/washViews';
 import { RouteCell } from './WashBookingScreen';
-import { CalendarIcon, ClockIcon, HeartIcon, MapPinIcon, PhoneIcon, SERVICE_ICON, ShareIcon, SpinnerIcon, StarIcon, TagIcon, WashIcon, XIcon } from './icons';
+import { CalendarIcon, ClockIcon, HeartIcon, MapPinIcon, SERVICE_ICON, ShareIcon, SpinnerIcon, StarIcon, TagIcon, WashIcon, XIcon } from './icons';
 
 type Slot = { slot: string; free: number };
 type Stamps = { stamps: number; free: number; target: number };
@@ -45,8 +45,11 @@ type Stamps = { stamps: number; free: number; target: number };
 const slideIndex = (el: HTMLElement) => Math.round(Math.abs(el.scrollLeft) / Math.max(1, el.clientWidth));
 
 /** صفحةُ المغسلة: معرضٌ، وبطاقةُ التعريف، والخدماتُ والعروض، وبطاقةُ الغسلات — والحجزُ في /wash/book/. */
-export function WashDetail() {
-  const id = useSearchParams().get('id') ?? '';
+export function WashDetail({ id: fromPath }: { id?: string } = {}) {
+  // والمسارُ يسبق السلسلة: صفحةُ `/wash/<id>/` تمرّره من الخادم،
+  // و`/wash/detail/?id=` يبقى بابَ طوارئٍ يعمل بلا بناءٍ لمغسلةٍ جديدة.
+  const fromQuery = useSearchParams().get('id') ?? '';
+  const id = fromPath || fromQuery;
   const [wash, setWash] = useState<WashPublic | null | undefined>(undefined);
   /** فشلُ القراءة لا يعني «لا وجودَ لها» — تُفصل عن null كي لا نكذب على القارئ. */
   const [failed, setFailed] = useState(false);
@@ -184,10 +187,47 @@ export function WashDetail() {
   const dist = pos ? distanceLabel(distanceKm(pos, wash)) : null;
   const line = stamps ? loyaltyLine(stamps.stamps, stamps.target, stamps.free) : null;
   const minPrice = services.length ? Math.min(...services.map((s) => s.price)) : null;
-  const cannot = wash.temp_closed ? 'المغسلة مغلقة مؤقّتاً' : wash.paused ? 'الحجوزات متوقّفة حاليّاً' : services.length === 0 ? 'لم تُضف المغسلة خدماتها بعد' : '';
+  // ── ولمَ لا يُحجَز — بترتيب الأقوى ────────────────────────────
+  //
+  // وانتهاءُ الاشتراك أوّلُها: صفحةُ المغسلة تبقى لمن يحمل رابطَها
+  // (قرارُ صاحب المنصّة: «تختفي من الدليل وتبقى صفحتُها»)، والقاعدةُ
+  // ترفض الحجزَ على غير المنشور على كلّ حال — فيُقال هنا قبل الضغطة لا
+  // بعدَها. وبلوغُ السقف (`listed` فقط) يُقال كذلك: من جاء من رابطٍ
+  // محفوظٍ لا يستحقّ أن يملأ نموذجاً ثمّ يُردّ.
+  const cannot = wash.published === false
+    ? 'اشتراكُ هذه المغسلة منتهٍ — لا تستقبل حجوزاتٍ الآن'
+    : wash.temp_closed ? 'المغسلة مغلقة مؤقّتاً'
+    : wash.paused ? 'الحجوزات متوقّفة حاليّاً'
+    : services.length === 0 ? 'لم تُضف المغسلة خدماتها بعد'
+    : wash.listed === false ? 'اكتملت حجوزات هذه المغسلة لهذا الشهر'
+    : '';
 
   return (
     <main className="mx-auto max-w-md px-4 pb-28 pt-3">
+      {/* ── الترويسة: بنارٌ وشعار ────────────────────────────────
+          وهما هويّةُ المغسلة لا صورُ معرضِها — فيسبقان المعرض، ولا
+          يُحسبان في حدّ الباقة. ومغسلةٌ بلا بنارٍ لا تُترك فراغاً: شريطٌ
+          أخضرٌ خفيفٌ يحمل الشعارَ أو حرفَ اسمِها. */}
+      {(wash.banner_url || wash.logo_url) && (
+        <div className="relative mb-3">
+          {wash.banner_url ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={wash.banner_url} alt="" className="h-28 w-full rounded-2xl object-cover" />
+          ) : (
+            <div className="h-28 w-full rounded-2xl bg-gradient-to-l from-brand-50 to-brand-100" />
+          )}
+          {wash.logo_url && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={wash.logo_url}
+              alt=""
+              className="absolute -bottom-4 start-4 h-16 w-16 rounded-2xl border-4 border-white bg-white object-cover shadow-soft"
+            />
+          )}
+        </div>
+      )}
+      {wash.logo_url && <div className="h-3" aria-hidden="true" />}
+
       {/* المعرض */}
       <div className="relative">
         {images.length === 0 ? (
@@ -260,18 +300,11 @@ export function WashDetail() {
           {hoursLine(wash)}
         </p>
 
-        <div className="mt-4 grid grid-cols-4 gap-2" onClickCapture={(e) => { if ((e.target as HTMLElement).closest('[data-route] a,[data-route] button')) seenWash(wash.id, 'route'); }}>
-          {wash.phone ? (
-            <a href={`tel:${wash.phone}`} onClick={() => seenWash(wash.id, 'call')} className="flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl bg-brand-50 text-[11px] font-bold text-brand-800">
-              <PhoneIcon className="h-6 w-6" />
-              اتصال
-            </a>
-          ) : (
-            <span aria-disabled className="flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl bg-slate-50 text-[11px] font-bold text-slate-300">
-              <PhoneIcon className="h-6 w-6" />
-              اتصال
-            </span>
-          )}
+        {/* ── ولا زرَّ اتّصال ───────────────────────────────────
+            «على ان لا تعلن المحطة رقم هاتف فقط حجز خدمة» — صاحبُ المنصّة.
+            والمنظورُ يردّ `phone: null` أبداً الآن، فزرٌّ يقرؤه يظهر رماديّاً
+            أبداً — وزرٌّ معطّلٌ دائماً أسوأُ من لا زرّ. */}
+        <div className="mt-4 grid grid-cols-3 gap-2" onClickCapture={(e) => { if ((e.target as HTMLElement).closest('[data-route] a,[data-route] button')) seenWash(wash.id, 'route'); }}>
           {/* زرُّ الطريق كما هو (Waze/Google) بوسم «موقع» — يُعاد تشكيلُه ليطابق الخانات الثلاث الأخرى. */}
           <RouteCell
             data-route

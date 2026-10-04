@@ -112,12 +112,15 @@ const ACTION_CLS: Partial<Record<BookingStatus, string>> = {
   cancelled_by_business: 'btn-ghost text-traffic-red',
 };
 
-function banner(w: CarWash, today: string): { cls: string; text: string } {
+function banner(w: CarWash, today: string, free: boolean): { cls: string; text: string } {
   if (w.status === 'pending')
     return { cls: 'border-amber-300 bg-amber-50 text-amber-900', text: 'طلبك قيد المراجعة — ادخل إلى صفحة الاشتراك وأضف إيصال الدفع واكتب في ملاحظات التحويل «المغسلة»' };
   if (w.status === 'rejected')
     return { cls: 'border-red-200 bg-red-50 text-traffic-red', text: `رُفض الطلب${w.admin_note ? ` — ${w.admin_note}` : ''}` };
   if (w.status === 'suspended') return { cls: 'border-red-200 bg-red-50 text-traffic-red', text: 'موقوفة من الإدارة' };
+  // وباقةٌ بثمنٍ صفرٍ لا انتهاءَ لها — `wash_published` تفرّعت لذلك في 20261005،
+  // فلا يُقال لصاحبها «انتهى الاشتراك» ومغسلتُه ظاهرةٌ للناس.
+  if (free) return { cls: 'border-brand-200 bg-brand-50 text-brand-800', text: 'اشتراكُك مجّانيٌّ — بلا تاريخِ انتهاء' };
   if (w.paid_until && w.paid_until >= today) {
     const left = Math.round((Date.parse(w.paid_until) - Date.parse(today)) / 86_400_000);
     return { cls: 'border-brand-200 bg-brand-50 text-brand-800', text: `الاشتراك فعّال حتى ${longDay(w.paid_until)}${left <= 7 ? ' — يجدَّد قريباً' : ''}` };
@@ -353,7 +356,9 @@ export function WashOwnerScreen() {
   /** كم سيّارةً في كلّ طلب — عدّاً من الحجوزات المحمَّلة أصلاً، بلا نداءٍ جديد. */
   const groupSizes = new Map<string, number>();
   for (const b of [...upcoming, ...past]) if (b.group_key) groupSizes.set(b.group_key, (groupSizes.get(b.group_key) ?? 0) + 1);
-  const note = banner(wash, today);
+  // والمجّانيّةُ تُعرَف بثمنِ باقتها لا باسمِها: باقاتٌ تُضاف وتُسمّى من لوحة
+  // الإدارة، والثمنُ صفرٌ هو المعنى الثابت.
+  const note = banner(wash, today, (planOf(cfg, wash.plan)?.price_iqd ?? -1) === 0);
   /** إحصائيّاتُ اليوم من الحجوزات المجلوبة أصلاً — لا نداءَ إضافيّاً. */
   const todays = upcoming.filter((b) => bookingDay(b) === today);
   const now = Date.now();
@@ -405,7 +410,7 @@ export function WashOwnerScreen() {
           },
         ] as IconGridItem[])
       : []),
-    { key: 'page', label: 'صفحة مغسلتك', icon: StoreIcon, href: `/wash/detail/?id=${wash.id}` },
+    { key: 'page', label: 'صفحة مغسلتك', icon: StoreIcon, href: `/wash/${wash.id}/` },
   ];
 
   return (
@@ -683,10 +688,12 @@ export function WashOwnerScreen() {
           <WalkInSheet wash={wash} services={services.filter((s) => s.active)} onDone={() => { setSheet(null); void loadBookings(wash.id); }} />
         )}
       </Sheet>
-      <Sheet open={sheet === 'photo'} onClose={() => setSheet(null)} title="الصورة" hint="تظهر في القائمة وصفحة مغسلتك.">
+      <Sheet open={sheet === 'photo'} onClose={() => setSheet(null)} title="الصور والهويّة" hint="البنارُ والشعارُ في صدر صفحتك، والغلافُ في القائمة.">
         <WashPhotoUpload
           washId={wash.id}
           imageUrl={wash.image_url}
+          bannerUrl={wash.banner_url ?? null}
+          logoUrl={wash.logo_url ?? null}
           photos={wash.photos ?? []}
           galleryLimit={Math.max(0, Number(planOf(cfg, wash.plan)?.features.gallery_limit ?? 1))}
           onChange={(patch) => setWash({ ...wash, ...patch })}

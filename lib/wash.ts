@@ -6,8 +6,15 @@ import { plural } from './freshness.ts';
  *  `active` يفتح القسمَ للجمهور (القائمةُ الجانبيّة والفهرسة)؛ قبله يبقى خلف
  *  `AdminOnly` كما بدأ «مساعد الطريق». */
 export const WASH = {
-  /** محلّيّاً (next dev) مفتوحٌ بلا حساب؛ التصديرُ الساكن يبقيه خلف الإدارة. */
-  active: process.env.NODE_ENV === 'development',
+  /**
+   * مفتوحٌ للجمهور منذ ٥ تشرين الأوّل ٢٠٢٦.
+   *
+   * وكان `NODE_ENV === 'development'` منذ أيلول — أي مفتوحاً على حاسبةٍ
+   * واحدةٍ ومغلقاً على العالم. فسجّلت مغاسلُ من رابط التسجيل ثمّ
+   * لم يرَها أحدٌ: صفرُ مشاهدةٍ وصفرُ حجزٍ على الحقيقيّة منها في
+   * تسعةَ عشرَ يوماً. وعرضٌ لا بابَ إليه ليس عرضاً.
+   */
+  active: true,
   /** أيّامُ الحجز المسبق الافتراضيّة — الفعليّةُ من wash_config (الإدارة تضبطها). */
   horizonDays: { subscriber: 3, guest: 1 },
   /** بوتُ «محطة الغسل» على تيليجرام — `supabase/functions/wash-bot`.
@@ -61,6 +68,8 @@ export interface WashConfig {
   horizon_sub: number;
   /** أقصى عددِ سياراتٍ في الطلب الواحد (wash_max_cars_order) — العدّادُ يقف عنده. */
   max_cars_order: number;
+  /** آخرُ يومٍ تُنال فيه باقةُ الإطلاق المجّانيّة (YYYY-MM-DD) — للانضمام لا للبقاء. */
+  launch_until: string;
 }
 
 export const EMPTY_WASH_CONFIG: WashConfig = {
@@ -72,6 +81,7 @@ export const EMPTY_WASH_CONFIG: WashConfig = {
   horizon_guest: WASH.horizonDays.guest,
   horizon_sub: WASH.horizonDays.subscriber,
   max_cars_order: 5,
+  launch_until: '2026-11-11',
 };
 
 /** يضمن أنّ رأسَ المصادقة لُصق بعميل PostgREST قبل أوّل كتابةٍ بعد التسجيل/الدخول.

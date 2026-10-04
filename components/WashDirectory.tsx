@@ -125,7 +125,10 @@ export function WashDirectory() {
     setRows(null);
     setServices([]); setAds([]); setOffers([]); setNextSlots(undefined);
     Promise.allSettled([
-      supabase.from('washes_public').select('*').order('name').range(0, 199).abortSignal(controller.signal),
+      // والمنظورُ صار يشمل المعتمَدةَ كلّها لتبقى صفحاتُها مفتوحةً (20261005)،
+      // فالدليلُ يسأل `listed` صراحةً: اشتراكٌ حيٌّ، ولم تبلغ سقفَ الشهر،
+      // ولها خدمةٌ نشطة. ومغسلةٌ تُعرض ثمّ لا تُحجَز أسوأُ من ألّا تُعرض.
+      supabase.from('washes_public').select('*').eq('listed', true).order('name').range(0, 199).abortSignal(controller.signal),
       supabase.from('wash_services').select('id,wash_id,name,price,prices,sort,active').eq('active', true).range(0, 999).abortSignal(controller.signal),
       supabase.from('wash_ads_public').select('*').range(0, 49).abortSignal(controller.signal),
       supabase.from('wash_offers').select('id,wash_id,title,description,ends_at,starts_at,service_id,offer_price,discount_pct').eq('active', true).range(0, 199).abortSignal(controller.signal),

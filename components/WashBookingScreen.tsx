@@ -13,13 +13,13 @@ import {
   bookingHref,
   dateLine,
   iqd,
-  whatsappBooking,
+
   type BookingStatus,
   type VehicleType,
 } from '@/lib/wash';
 import { RouteButton } from './RouteButton';
 import { VehicleImage } from './VehicleArtwork';
-import { CalendarIcon, SpinnerIcon, WhatsappIcon, XIcon } from './icons';
+import { CalendarIcon, SpinnerIcon, XIcon } from './icons';
 
 /** نوعٌ معروفٌ أو «أخرى» — القاعدةُ قد تعيد null أو نوعاً قديماً لا نعرفه. */
 export const asVehicle = (v: string | null | undefined): VehicleType =>
@@ -210,7 +210,7 @@ export function WashBookingScreen() {
 
   return (
     <main className="mx-auto max-w-md px-4 pb-24 pt-4">
-      <a href={`/wash/detail/?id=${b.wash_id}`} className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-bold text-brand-700">
+      <a href={`/wash/${b.wash_id}/`} className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-bold text-brand-700">
         <span aria-hidden className="text-base leading-none">‹</span> {b.wash}
       </a>
 
@@ -285,23 +285,11 @@ export function WashBookingScreen() {
         )}
 
         <div className="mt-4 space-y-2">
-          {b.wash_phone && (
-            <a
-              href={whatsappBooking(b.wash_phone, {
-                code: b.code,
-                name: b.name,
-                service_name: b.service,
-                starts_at: b.starts_at,
-                car: b.car,
-              })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary w-full"
-            >
-              <WhatsappIcon className="h-4 w-4" />
-              أبلغ المغسلة عبر واتساب
-            </a>
-          )}
+          {/* ── ولا واتساب إلى المغسلة ──────────────────────────────
+              «لا أرقامَ إطلاقاً — كلُّ شيءٍ داخل المنصّة» — صاحبُ المنصّة.
+              والتأكيدُ والإلغاءُ والتذكيرُ إشعاراتٌ تصل هذا الجهازَ أصلاً
+              (`wash_events` ثمّ `wash-tick`)، وسجلُّ الحجز أسفلَ هذه البطاقة.
+              و`b.wash_phone` يردّ فارغاً من القاعدة الآن على كلّ حال. */}
           <RouteButton lat={b.lat} lng={b.lng} />
           {/* ‎replace= يُلغي رمزاً واحداً: في طلبٍ متعدّد السيارات يبقى بقيّتُه حيّاً فيُرفض الحجزُ الجديد.
               تعديلُ موعد الطلب كلِّه في «حجوزاتي» حيث تُعرف حالاتُ سياراته. */}

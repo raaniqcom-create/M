@@ -17,18 +17,47 @@ const reg = readFileSync(new URL('../app/wash/register/page.tsx', import.meta.ur
 const owner = readFileSync(new URL('../app/wash/owner/page.tsx', import.meta.url), 'utf8');
 const sub = readFileSync(new URL('../app/wash/owner/subscription/page.tsx', import.meta.url), 'utf8');
 
-// «فقط صفحة التسجيل» — والدليلُ والحجزُ يبقيان مغلقين حتى تُجمع المغاسل.
-ok('القسمُ ما زال مغلقاً — التسجيلُ وحدَه فُتح', () => {
-  assert.equal(WASH.active, false, 'القسمُ كلُّه فُتح — وقد طُلب التسجيلُ وحدَه');
+// وكان هذا الفحصُ يحرس «فقط صفحة التسجيل» — ونُقض الطلبُ في ٥ تشرين
+// الأوّل ٢٠٢٦: «يفتح لكن احذف المغاسل الموجودة كتجربة». والسببُ مقيس:
+// تسعةَ عشرَ يوماً والتسجيلُ مفتوحٌ والقسمُ مغلقٌ — فسجّلت مغسلتان
+// حقيقيّتان ونالتا صفرَ مشاهدةٍ وصفرَ حجز. فالفحصُ يحرس العقدَ الجديد:
+// القسمُ مفتوحٌ، **ولوحةُ صاحب المغسلة تبقى خلف ملكيّةٍ فعليّة**.
+ok('القسمُ مفتوحٌ للجمهور، واللوحةُ وحدَها خلف باب', () => {
+  assert.equal(WASH.active, true, 'القسمُ مغلقٌ — والعرضُ المجّانيّ بلا بابٍ ليس عرضاً');
   assert.match(reg, /<WashGate open="all">/);
+  // والحارسُ يبقى مركّباً على الصفحات كلّها: إغلاقُ القسم مرّةً
+  // أخرى سطرٌ واحدٌ في lib/wash.ts — ولو نُزع الحارسُ لصار عشرةً.
   for (const [name, src] of [
     ['الدليل', readFileSync(new URL('../app/wash/page.tsx', import.meta.url), 'utf8')],
     ['الحجز', readFileSync(new URL('../app/wash/book/page.tsx', import.meta.url), 'utf8')],
     ['الصفحة', readFileSync(new URL('../app/wash/detail/page.tsx', import.meta.url), 'utf8')],
+    ['صفحةُ المغسلة بعنوانها', readFileSync(new URL('../app/wash/[id]/page.tsx', import.meta.url), 'utf8')],
     ['حجوزاتي', readFileSync(new URL('../app/wash/mine/page.tsx', import.meta.url), 'utf8')],
   ]) {
-    assert.match(src, /<WashGate>/, `${name} فُتحت وهي ليست من الطلب`);
+    assert.match(src, /<WashGate>/, `${name} بلا حارس — فلا تُغلَق بسطرٍ واحد`);
   }
+});
+
+// ولا رقمَ هاتفٍ في سطحٍ عامّ: «على ان لا تعلن المحطة رقم هاتف فقط حجز
+// خدمة». والقاعدةُ تردّ `phone: null` أبداً (20261005)، وهذا يحرس الواجهة:
+// زرٌّ يقرأ رقماً لن يأتيَ أبداً يظهر رماديّاً للأبد — وهو أسوأُ من لا زرّ.
+ok('ولا زرَّ اتّصالٍ في سطحٍ عامّ', () => {
+  const detail = readFileSync(new URL('../components/WashDetail.tsx', import.meta.url), 'utf8');
+  const card = readFileSync(new URL('../components/WashCard.tsx', import.meta.url), 'utf8');
+  const booking = readFileSync(new URL('../components/WashBookingScreen.tsx', import.meta.url), 'utf8');
+  for (const [name, src] of [['صفحةُ المغسلة', detail], ['بطاقةُ الدليل', card], ['بطاقةُ الحجز', booking]]) {
+    assert.equal(/href={`tel:/.test(src), false, `${name} فيها زرُّ اتّصال`);
+    assert.equal(/whatsappBooking\(/.test(src), false, `${name} فيها واتسابٌ إلى المغسلة`);
+  }
+});
+
+// والدليلُ يسأل `listed`: المنظورُ صار يشمل المعتمَدةَ كلّها لتبقى
+// صفحاتُها مفتوحةً، فمن لم يُصفِّ عرض منتهيةً ثمّ رُفض حجزُها في آخر خطوة.
+ok('والدليلُ والبوتُ يعرضان المدرَجةَ وحدَها', () => {
+  const dir = readFileSync(new URL('../components/WashDirectory.tsx', import.meta.url), 'utf8');
+  const bot = readFileSync(new URL('../supabase/functions/wash-bot/index.ts', import.meta.url), 'utf8');
+  assert.match(dir, /washes_public'\)\.select\('\*'\)\.eq\('listed', true\)/);
+  assert.ok((bot.match(/\.eq\('listed', true\)/g) ?? []).length >= 4, 'البوتُ يعرض غيرَ المدرَجة');
 });
 
 // **إتمامٌ لا توسيع.** من يسجّل يُساق فورَ نجاحه إلى `/wash/owner`؛ فلو بقيت

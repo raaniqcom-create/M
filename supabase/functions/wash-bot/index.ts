@@ -96,9 +96,13 @@ type WashRef = { id: string; name: string } | null;
 
 const home = async (chat: number, u: User) => { await clearDraft(u); await send(chat, WELCOME, { reply_markup: mainMenu(u) }); };
 
-/** المدنُ التي فيها مغاسلُ منشورة، بترتيب ANBAR_CITIES. */
+/** المدنُ التي فيها مغاسلُ مدرَجة، بترتيب ANBAR_CITIES.
+ *
+ *  و`listed` لا `published`: المنظورُ صار يشمل المعتمَدةَ كلّها لتبقى
+ *  صفحاتُها مفتوحةً (20261005)، والبوتُ دليلٌ لا صفحة. ولولاه لعرض
+ *  مغسلةً منتهيةً ثمّ رفضتِ القاعدةُ حجزَها في آخر خطوة. */
 async function cityList(chat: number, lead: string) {
-  const { data } = await db.from('washes_public').select('city');
+  const { data } = await db.from('washes_public').select('city').eq('listed', true);
   const names = [...new Set(((data ?? []) as { city: string }[]).map((r) => r.city))];
   const kb = cityButtons(names);
   if (!kb.inline_keyboard.length) return send(chat, 'لا مغاسل منشورةً بعد.');
@@ -106,7 +110,7 @@ async function cityList(chat: number, lead: string) {
 }
 
 async function nearby(chat: number, lat: number, lng: number) {
-  const { data } = await db.from('washes_public').select(WASH_COLS);
+  const { data } = await db.from('washes_public').select(WASH_COLS).eq('listed', true);
   const near = nearest((data ?? []) as WashRow[], lat, lng);
   if (!near.length) return cityList(chat, 'لا مغاسل ضمن 30 كم — اختر مدينة:');
   return send(chat, 'أقرب المغاسل:', {
@@ -115,7 +119,7 @@ async function nearby(chat: number, lat: number, lng: number) {
 }
 
 async function washCard(chat: number, u: User, id: string) {
-  const { data: w } = await db.from('washes_public').select(WASH_COLS).eq('id', id).maybeSingle();
+  const { data: w } = await db.from('washes_public').select(WASH_COLS).eq('id', id).eq('listed', true).maybeSingle();
   if (!w) return send(chat, 'المغسلة غير متاحة الآن.');
   const wash = w as WashRow;
   if (wash.paused || wash.temp_closed) return send(chat, 'المغسلة لا تستقبل حجوزات الآن.');
@@ -299,7 +303,7 @@ async function onCallback(q: Json, u: User) {
     case 'c': {
       const city = ANBAR_CITIES[Number(a)]?.name;
       if (!city) break;
-      const { data } = await db.from('washes_public').select('id, name').eq('city', city).order('name');
+      const { data } = await db.from('washes_public').select('id, name').eq('city', city).eq('listed', true).order('name');
       const list = (data ?? []) as { id: string; name: string }[];
       if (!list.length) { await send(chat, 'لا مغاسل في هذه المدينة بعد.'); break; }
       await send(chat, `مغاسل ${esc(city)}:`, { reply_markup: { inline_keyboard: list.map((w) => [{ text: w.name, callback_data: cb('w', w.id) }]) } });

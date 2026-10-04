@@ -2,22 +2,31 @@
 
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { MAX_SIDE, THUMB_SIDE, putWashImage as put, shrinkImage as shrink } from '@/lib/washUpload';
+import { BANNER_SIDE, LOGO_SIDE, MAX_SIDE, THUMB_SIDE, putWashImage as put, shrinkImage as shrink } from '@/lib/washUpload';
 import { ChevronLeftIcon, ImageIcon, SpinnerIcon, XIcon } from './icons';
 
-/** غلافُ المغسلة (+ مصغّرُه) ومعرضُها بحدّ الباقة — كلُّها في حاوية `wash` تحت `<wash_id>/`. */
+/** هويّةُ المغسلة (بنارٌ وشعار) وغلافُها ومعرضُها — كلُّها تحت `<wash_id>/`
+ *  في حاوية `wash`.
+ *
+ *  **والبنارُ والشعارُ خارجَ حدّ المعرض**: `gallery_limit` حدُّ **صورِ**
+ *  المغسلة، وهذان **اسمُها** بالصورة — ومغسلةٌ تخيّر بين شعارِها وصورةٍ
+ *  من معرضِها تختار بين شيئين لا ثالثَ لهما. */
 export function WashPhotoUpload({
   washId,
   imageUrl,
+  bannerUrl,
+  logoUrl,
   photos,
   galleryLimit,
   onChange,
 }: {
   washId: string;
   imageUrl: string | null;
+  bannerUrl?: string | null;
+  logoUrl?: string | null;
   photos: string[];
   galleryLimit: number;
-  onChange: (patch: { image_url?: string; thumb_url?: string; photos?: string[] }) => void;
+  onChange: (patch: { image_url?: string; thumb_url?: string; banner_url?: string; logo_url?: string; photos?: string[] }) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +39,33 @@ export function WashPhotoUpload({
     const { error: e2 } = await supabase.from('car_washes').update({ image_url, thumb_url }).eq('id', washId);
     if (e2) throw e2;
     onChange({ image_url, thumb_url });
+  }
+
+  /** البنارُ والشعار: عمودٌ واحدٌ لكلّ واحدٍ ومسارٌ ثابت — فالرفعُ استبدالٌ
+   *  (`upsert`) ولا ينمو التخزين بكلّ تغيير. */
+  async function setBrand(file: File, kind: 'banner' | 'logo') {
+    const blob = await shrink(file, kind === 'banner' ? BANNER_SIDE : LOGO_SIDE);
+    const url = await put(`${washId}/${kind}.jpg`, blob);
+    const patch = kind === 'banner' ? { banner_url: url } : { logo_url: url };
+    const { error: e2 } = await supabase.from('car_washes').update(patch).eq('id', washId);
+    if (e2) throw e2;
+    onChange(patch);
+  }
+
+  function pickBrand(kind: 'banner' | 'logo') {
+    return async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      setBusy(true);
+      setError(null);
+      try {
+        await setBrand(file, kind);
+      } catch {
+        setError('تعذّر رفع الصورة — جرّب صورةً أخرى.');
+      }
+      setBusy(false);
+    };
   }
 
   async function pickCover(e: React.ChangeEvent<HTMLInputElement>) {
@@ -115,6 +151,38 @@ export function WashPhotoUpload({
 
   return (
     <div className="space-y-3">
+      {/* ── هويّةُ المغسلة: بنارٌ وشعار ─────────────────────────────
+          وتُعرض كما تُرى في الصفحة — شريطٌ وشعارٌ يركبُه — فيرى صاحبُها
+          ما سيراه الناس قبل أن يحفظ. */}
+      <div>
+        <p className="label">هويّةُ صفحتك <span className="font-normal text-slate-400">(لا تُحسب من المعرض)</span></p>
+        <div className="relative mt-1">
+          {bannerUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={bannerUrl} alt="" className="h-24 w-full rounded-xl object-cover" />
+          ) : (
+            <div className="flex h-24 items-center justify-center rounded-xl bg-gradient-to-l from-brand-50 to-brand-100 text-[11px] font-bold text-brand-700">
+              بنار صفحتك
+            </div>
+          )}
+          {logoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoUrl} alt="" className="absolute -bottom-3 start-3 h-14 w-14 rounded-2xl border-4 border-white bg-white object-cover shadow-soft" />
+          )}
+        </div>
+        <div className={`${logoUrl ? 'mt-5' : 'mt-2'} grid grid-cols-2 gap-2`}>
+          <label className={`btn-ghost cursor-pointer ${busy ? 'opacity-60' : ''}`}>
+            {bannerUrl ? 'تغيير البنار' : 'اختر البنار'}
+            <input type="file" accept="image/*" onChange={pickBrand('banner')} disabled={busy} className="hidden" />
+          </label>
+          <label className={`btn-ghost cursor-pointer ${busy ? 'opacity-60' : ''}`}>
+            {logoUrl ? 'تغيير الشعار' : 'اختر الشعار'}
+            <input type="file" accept="image/*" onChange={pickBrand('logo')} disabled={busy} className="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <p className="label">غلافُ المعرض</p>
       {imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={imageUrl} alt="" className="h-40 w-full rounded-xl object-cover" />
