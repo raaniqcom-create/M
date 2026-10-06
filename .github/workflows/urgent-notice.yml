@@ -1,0 +1,37 @@
+name: تحذيرٌ عاجل
+
+# يُطلب باليد وحدَه. والنصُّ من ملفٍّ في المستودع لا من خانة إدخال: هذا يصل
+# تسعةَ عشرَ ألفَ هاتفٍ ولا يُسترجع، فيُراجَع ويُدفع قبل أن يُنشر.
+on:
+  workflow_dispatch:
+    inputs:
+      notice:
+        description: 'مسارُ ملفّ التحذير (notices/*.json)'
+        required: true
+        type: string
+
+concurrency:
+  group: urgent-notice
+  cancel-in-progress: false
+
+env:
+  SUPABASE_PROJECT_REF: snlafcvuoxpxcdbtinsy
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: النشر
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -eu
+          case "${{ inputs.notice }}" in
+            notices/*.json) ;;
+            *) echo "::error::المسارُ يجب أن يكون داخل notices/ وبامتداد json"; exit 1;;
+          esac
+          node scripts/publish-urgent.mjs "${{ inputs.notice }}"
