@@ -1,0 +1,2 @@
+تعذّر قراءة السجلّ — HTTP 410
+{"message":"The logs.all endpoint has been removed. Use GET /v1/projects/{ref}/analytics/endpoints/logs instead. See https://supabase.com/changelog/48235-migration-of-supabase-management-api-logs-all-analytics-endpoint-to-logs-endpoint"}

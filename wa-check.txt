@@ -1,0 +1,33 @@
+— أسرارُ واتساب في المشروع (من أصل 32 سرّاً) —
+  ✓ مضبوط  WHATSAPP_TOKEN  ·  رمزُ الوصول الدائم (System User)
+  ✓ مضبوط  WHATSAPP_PHONE_ID  ·  معرّفُ الرقم — Phone number ID
+  ✓ مضبوط  WHATSAPP_VERIFY_TOKEN  ·  كلمةٌ تخترعها أنت — ولا تُكتب في Meta: يرسلها ?setup
+  ✗ غائب   WHATSAPP_APP_SECRET  ·  سرُّ التطبيق — App secret
+  ✗ غائب   WHATSAPP_APP_ID  ·  معرّفُ التطبيق — ليس سرّاً، وبه يُربط الخطّاف من هنا
+  ✗ غائب   WHATSAPP_WABA_ID  ·  اختياريّ: حسابُ الأعمال، ليُشترك التطبيقُ عليه من هنا
+  ✓ مضبوط  GROQ_API_KEY  ·  اختياريّ: تفريغُ الرسائل الصوتيّة
+  ⚠ أسماءٌ مريبة (قد تكون قيمةً كُتبت في خانة الاسم): AAA
+
+— جوابُ الدالّة نفسِها (whatsapp?check) —
+{
+ "hook": "https://snlafcvuoxpxcdbtinsy.supabase.co/functions/v1/whatsapp",
+ "secrets": {
+  "WHATSAPP_TOKEN": true,
+  "WHATSAPP_PHONE_ID": true,
+  "WHATSAPP_VERIFY_TOKEN": true,
+  "WHATSAPP_APP_SECRET": false,
+  "GROQ_API_KEY": true
+ },
+ "number": {
+  "ok": true,
+  "رقم": "•••••••4013",
+  "الاسم": "Test Number",
+  "الجودة": "GREEN",
+  "التحقّق": "NOT_VERIFIED",
+  "المنصّة": "CLOUD_API"
+ },
+ "ملاحظة": "ok=false مع 190 ⇒ التوكن باطلٌ أو منتهٍ. و100 ⇒ معرّفُ الرقم خطأ. والتحقّق VERIFIED معناه أنّ الرقم مسجَّلٌ في Cloud API."
+}
+
+— الرابطُ الذي تُرسله الدالّةُ إلى Meta —
+   https://snlafcvuoxpxcdbtinsy.supabase.co/functions/v1/whatsapp

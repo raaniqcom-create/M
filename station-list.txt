@@ -1,0 +1,91 @@
+المحطاتُ المعتمدة: 53
+محطة وقود الراية البيضاء المشيده | الحبانية | gasoline_regular,kerosene
+محطة الخالدية | الخالدية | 
+محطة وقود الوئام المشيده | الخالدية | gasoline_regular,kerosene,white_oil
+محطة الطارق | الرطبة | 
+محطة التل الأخضر | الرمادي | kerosene
+محطة الحق | الرمادي | gasoline_regular,kerosene
+محطة المسرة | الرمادي | gasoline_regular,kerosene
+محطة الميلاد المشيدة | الرمادي | gasoline_regular,kerosene
+محطة الواحة الخضراء | الرمادي | gasoline_regular,kerosene
+محطة بوابة الرمادي النموذجيه | الرمادي | 
+محطة تاج الجزيرة المشيدة | الرمادي | 
+محطة تعبئة الوقود النافع | الرمادي | 
+محطة تعبئة وقود الاوائل النموذجية | الرمادي | gasoline_regular,kerosene,lpg
+محطة ركن الجامعة | الرمادي | 
+محطة نور الحياة | الرمادي | gasoline_regular,kerosene
+محطة وقود الدليم المشيدة | الرمادي | gasoline_regular
+محطة وقود الراشدية | الرمادي | 
+محطة وقود الصابرين المشيده | الرمادي | kerosene
+محطة وقود الهدى الحديثة | الرمادي | 
+محطة وقود نسور الرمادي | الرمادي | gasoline_regular,kerosene
+محطه الراشد المشيده | الرمادي | 
+محطه المنتصر بالله المشيده | الرمادي | 
+محطة الكرام المشيدة | الفلوجة | gasoline_regular,kerosene
+محطة بركة الرحمن | الفلوجة | gasoline_regular,gasoline_premium,kerosene
+محطة دار السلام قرب سيطرة التحدي | الفلوجة | gasoline_regular
+محطة ساسكو | الفلوجة | 
+محطة وقود الفتح المبين | الفلوجة | 
+محطه انوار الجزيرة المشيدة | الفلوجة | gasoline_premium,kerosene
+محطه جوهره الفلوجه | الفلوجة | gasoline_regular,kerosene
+محطة اسوار القائم | القائم | gasoline_regular,kerosene
+محطة اسوار القائم المشيدة | القائم | gasoline_regular,kerosene
+محطة الخليل | القائم | gasoline_regular,kerosene
+محطة الفتيان المشيدة | القائم | gasoline_regular,kerosene
+محطة القاسم | القائم | gasoline_regular,kerosene
+محطة ضفاف الفرات المشيدة | القائم | 
+محطة علوش المشيده | القائم | gasoline_regular,kerosene
+محطة البغدادية | الكرمة | gasoline_regular,kerosene
+محطة ذراع دجلة | الكرمة | 
+محطة وقود المرزوق | الكرمة | 
+محطة جبل النور المشيدة | المحمدي | gasoline_regular
+محطة وقود صقور العراق | الوليد | 
+محطة سيف الانبار المشيده | حديثة | 
+محطة تعبئة وقود غصن الزيتون | حصيبة الشرقية | gasoline_regular,kerosene
+محطة الفارس العربي | عامرية الفلوجة | gasoline_regular,kerosene
+محطة سما العامرية النموذجية | عامرية الفلوجة | kerosene
+محطة عامرية الصمود النموذجية | عامرية الفلوجة | gasoline_regular,gasoline_premium,kerosene,lpg
+محطة عطارد | عامرية الفلوجة | gasoline_regular,kerosene
+محطة وقود الشاكر | عامرية الفلوجة | kerosene,gas
+محطة الهيف المشيدة | عنة | gasoline_regular,kerosene
+محطة القلعة المشيدة | هيت | gasoline_regular,kerosene
+محطة الهضاب مشيده | هيت | 
+محطة وقود الغزال | هيت | gasoline_regular,kerosene
+محطة وقود المحمدي | هيت | kerosene
+
+— المغاسل: 1 (منها 0 تنتظر الاعتماد) —
+09-21 21:06 | approved | مغسلة الايمان | الرمادي | …6318
+
+— بوت الغسل: 2 مستخدماً —
+8683478272 | RAAN App | مغسلة: — | هاتف …9922 | حجوزات 0 | أوّل 09-22 01:10 · آخر 09-22 03:33
+1400607922 | New One | مغسلة: — | هاتف …— | حجوزات 0 | أوّل 09-22 01:10 · آخر 09-22 01:11
+
+— ماذا فعل كلُّ مسجّل —
+09-21 21:06 | مغسلة الايمان | approved | باقة launch | خدمات 2 | صورة لا | مدفوعٌ فعلاً 0 | حتى —
+        مطالبات: rejected/zaincash/20000 +إيصال · paid/—/0 بلا إيصال
+
+— مَن يستعمل المنصّة —
+   14312 · أجهزة/android
+    7249 · أجهزة/ios
+       5 · أجهزة/web
+   10999 · اشتراكات/android
+    7064 · اشتراكات/ios
+     687 · اشتراكات/web
+  486439 · زيارات
+
+— إحداثيّاتُ المحطات (أساسُ ميزات القُرب) —
+  53 من 53 لها موقعٌ · 0 بلا موقع
+
+— أرقامُ الصفحة التعريفيّة (platform_stats) —
+{"stations":53,"subscribers":18750,"cities":14,"washes":1,"appsToday":1090}
+
+— أعمدة —
+device_tokens.token : text
+device_tokens.platform : text
+device_tokens.station_id : uuid
+device_tokens.created_at : timestamp with time zone
+device_tokens.is_admin : boolean
+device_tokens.keys : jsonb
+device_tokens.user_id : uuid
+site_stats.id : integer
+site_stats.visits : bigint
