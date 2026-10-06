@@ -47,23 +47,23 @@ const arr = (xs) => 'array[' + xs.map(q).join(', ') + ']';
 const h = createHash('sha1').update(basename(file)).digest('hex');
 const key = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 
+// والحارسُ `not exists` لا `on conflict`: الأخيرُ يشترط قيداً فريداً على
+// العمود، وغيابُه يُسقط النداء كلَّه برسالةٍ لا تُقرأ من هنا (سجلُّ Actions
+// يُخدَم من تخزينٍ محجوبٍ عن هذه البيئة). فالحارسُ صريحٌ ويعمل في الحالين.
 const sql = `
 do $$
-declare v_id uuid;
 begin
+  if exists (select 1 from public.announcements where client_key = ${q(key)}) then
+    raise notice 'أُرسل سابقاً — لا تكرار';
+    return;
+  end if;
+
   insert into public.announcements
     (title, body, source, cities, product, station_name, kind, urgency,
      send_at, expires_at, active, client_key)
   values (${q(n.title)}, ${q(n.body)}, 'إدارة المحطة التقنية',
           null, null, null, 'alert', 'urgent',
-          now(), now() + interval '${Number(n.hours)} hours', true, ${q(key)})
-  on conflict (client_key) do nothing
-  returning id into v_id;
-
-  if v_id is null then
-    raise notice 'أُرسل سابقاً — لا تكرار';
-    return;
-  end if;
+          now(), now() + interval '${Number(n.hours)} hours', true, ${q(key)});
 
   insert into public.platform_stories (title, lines, published_at, active, pinned)
   values (${q(n.storyTitle)}, ${arr(n.storyLines)}, now(), true, true);
@@ -79,13 +79,28 @@ select a.title,
  where a.client_key = ${q(key)};
 `;
 
+// ── والناتجُ يُكتب في ملخّص الوظيفة ──────────────────────────────────────
+//
+// سجلُّ Actions يُخدَم من `*.blob.core.windows.net` وهو محجوبٌ عن بيئة العمل،
+// فسقوطٌ هنا كان يُقرأ «exit code 1» ولا شيءَ غيره. والملخّصُ يُقرأ من واجهة
+// GitHub نفسِها، فيُكتب فيه الخطأُ كاملاً — ومن يُشخّص يرى السبب لا الرقم.
+const say = async (text) => {
+  console.log(text);
+  const f = process.env.GITHUB_STEP_SUMMARY;
+  if (f) {
+    const { appendFileSync } = await import('node:fs');
+    appendFileSync(f, text + '\n\n');
+  }
+};
+
 const res = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
   method: 'POST',
   headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
   body: JSON.stringify({ query: sql }),
 });
 const out = await res.text();
-if (!res.ok) { console.error(`HTTP ${res.status}\n${out.slice(0, 600)}`); process.exit(1); }
-console.log('العنوان:', n.title);
-console.log('المتن  :', n.body);
-console.log('الحالة :', out.slice(0, 500));
+if (!res.ok) {
+  await say(`❌ HTTP ${res.status}\n\n\`\`\`\n${out.slice(0, 1200)}\n\`\`\``);
+  process.exit(1);
+}
+await say(`✅ **${n.title}**\n\n${n.body}\n\n\`\`\`\n${out.slice(0, 800)}\n\`\`\``);
