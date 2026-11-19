@@ -122,7 +122,20 @@ jobs:
             echo "WALLET_WWDR_DER=$WALLET_WWDR_DER"
             echo "WALLET_KEY_PKCS8=$WALLET_KEY_PKCS8"
           } > "$RUNNER_TEMP/wallet.env"
-          supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" --env-file "$RUNNER_TEMP/wallet.env"
+          # ــ `--yes` وسقوطٌ لا يقتل النشر ـــــــــــــــــــــــــــ
+          #
+          # صارت الأداةُ تسأل تأكيداً قبل ضبط الأسرار، ولا طرفيّةَ هنا تجيب:
+          #   «Confirmation required … Re-run with --yes to confirm.»
+          # فسقطت الخطوة، ومعها سقطت **وظيفةُ الدوالّ كلّها** (`set -eu`)،
+          # فلم تُنشر ثماني عشرةَ دالّةٍ من أجل سرٍّ مضبوطٍ أصلاً.
+          #
+          # والأسرارُ تبقى على المشروع بين النشرات، فسقوطُ الضبط يُنذر ولا
+          # يوقِف: دالّةٌ بسرِّ الأمس أفضلُ من دالّةٍ لم تُنشَر.
+          if ! supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" --env-file "$RUNNER_TEMP/wallet.env" --yes; then
+            echo "::warning::تعذّر ضبطُ أسرار البطاقة — الدوالّ تُنشَر بأسرارها القائمة."
+            rm -f "$RUNNER_TEMP/wallet.env"
+            exit 0
+          fi
           rm -f "$RUNNER_TEMP/wallet.env"
           echo "أسرارُ البطاقة ضُبطت."
 
