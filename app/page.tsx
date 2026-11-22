@@ -3,6 +3,7 @@
 import { StaleBanner } from '@/components/StaleBanner';
 import { StoryStrip } from '@/components/StoryStrip';
 import { PlateTurnStrip } from '@/components/PlateTurnStrip';
+import { SectionIcons } from '@/components/SectionIcons';
 import { STATUS_RECHECK } from '@/lib/status';
 import { readFailure, withDeadline } from '@/lib/fn';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -800,6 +801,10 @@ export default function HomePage() {
             في `PlateTurnStrip` نفسِه (مفتاحُ لوحة الإدارة ← النظام)، فلا تُكرَّر
             هنا: شرطانِ لشيءٍ واحدٍ يفترقان يوماً. */}
         {stations && view === 'list' && <PlateTurnStrip />}
+
+        {/* أقسامُ المنصّة الأخرى — أيقونتان لا بطاقتان عريضتان، وفي قائمة
+            المحطات وحدَها: الخريطةُ شاشةٌ لغرضٍ واحد. */}
+        {view === 'list' && <SectionIcons />}
 
         <TripAsk stations={stations} />
 
