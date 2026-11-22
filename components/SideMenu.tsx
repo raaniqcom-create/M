@@ -17,6 +17,8 @@ import { shareApp } from '@/lib/shareApp';
 import { useRation } from '@/lib/useRation';
 import { CANS } from '@/lib/cans';
 import { WASH } from '@/lib/wash';
+import { supabase } from '@/lib/supabase';
+import { WrenchIcon } from './FixIcon';
 import {
   BellRingIcon,
   CalendarIcon,
@@ -69,10 +71,24 @@ export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) 
   // for a second before it was replaced by their own panel.
   const { signedIn, role, branch, ready } = useSession();
   const native = useNativeApp();
+  /** «الصيانة التقنية» مفتوحةٌ للناس؟ العلمُ صفٌّ في `app_config` كي تفتحه
+   *  الإدارةُ بلا نشرٍ ولا انتظارِ متجر — فيُقرأ بنداءٍ واحدٍ لا بثابتٍ
+   *  في الحزمة. ولا يُعرض البندُ قبل وصول الجواب. */
+  const [fixOpen, setFixOpen] = useState(false);
 
   useEffect(() => {
     setToneState(getTone());
     setMutedState(isMuted());
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void supabase.rpc('fix_flag', { p_name: 'fix_enabled' }).then(({ data }) => {
+      if (alive) setFixOpen(data === true);
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // و`loadSchedule` مذخورةٌ بمفتاح اليوم، فهذه لا تزيد نداءً: الصفحةُ نفسُها
@@ -237,6 +253,19 @@ export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) 
                   icon={CarIcon}
                   title="مغاسل السيارات"
                   note="دليل المغاسل وحجز موعد"
+                  accent
+                />
+              )}
+
+              {/* «الصيانة التقنية»: علمُها في القاعدة لا في الشيفرة، فتُقرأ
+                  هنا بنداءٍ واحدٍ عند فتح القائمة. وقبل وصول الجواب لا يُعرض
+                  شيء — بندٌ يظهر ثمّ يختفي أسوأُ من بندٍ تأخّر. */}
+              {(fixOpen || (ready && role === 'admin')) && (
+                <Item
+                  href="/fix"
+                  icon={WrenchIcon}
+                  title="الصيانة التقنية"
+                  note="عطلت سيارتك؟ فزعتك يمّنا — سطحة وبنچر وبطارية"
                   accent
                 />
               )}
