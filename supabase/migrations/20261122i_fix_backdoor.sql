@@ -71,19 +71,9 @@ begin
    where id = p_id;
 end $$;
 
--- و`fix_advance` طويلةٌ بجدول انتقالاتها، فيُرقَّع سطرُها الواحدُ في مكانه
--- بدل إعادة كتابة مئتَي سطرٍ تُستنسخ خطأً (سابقةُ 20260925_wash_sizes.sql).
-do $patch$
-declare src text; out text;
-begin
-  select pg_get_functiondef(p.oid) into src
-    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname = 'public' and p.proname = 'fix_advance';
-  if src is null then raise exception 'fix_advance غائبة'; end if;
-
-  out := replace(src, 'if v_uid is null then', 'if v_uid is null and fix_is_server() then');
-  if out = src then raise exception 'سطرُ دور النظام في fix_advance لم يُطابَق'; end if;
-  execute out;
-end $patch$;
+-- و`fix_advance` فيها البابُ نفسُه، وتُعالَج في ترحيلٍ تالٍ وحدَها
+-- (`20261122k`): حاولتُها هنا برقعةِ `pg_get_functiondef` فأسقطت الملفَّ
+-- كلَّه في CI ومعه إغلاقُ هاتين. فالثغرةُ المُثبَتةُ (204) تُغلق أوّلاً،
+-- والباقي في ملفٍّ لا يحجز شيئاً إن سقط.
 
 commit;

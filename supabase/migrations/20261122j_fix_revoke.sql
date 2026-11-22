@@ -60,12 +60,6 @@ begin
   assert wash_cfg('cron_secret', 'محجوب') = 'محجوب', 'wash_cfg ما زالت تقرأ خارج نطاقها';
   assert wash_cfg('wash_grace_days', 'x') <> 'x', 'wash_cfg فقدت مفاتيحَها الصحيحة';
 
-  -- والبابُ الخلفيُّ أُغلق في نصّ الدالّة نفسِه.
-  assert (select pg_get_functiondef(p.oid) from pg_proc p
-           join pg_namespace n on n.oid = p.pronamespace
-          where n.nspname = 'public' and p.proname = 'fix_advance')
-         like '%v_uid is null and fix_is_server()%',
-    'fix_advance ما زالت تمنح دورَ النظام لمن لا مستخدمَ له';
 end $guard$;
 
 commit;
