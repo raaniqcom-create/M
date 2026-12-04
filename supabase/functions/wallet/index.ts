@@ -29,8 +29,8 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const PASS_TYPE = 'pass.online.muhta.stations';
-const TEAM_ID = '4MY5C2893K';
+const PASS_TYPE = 'pass.online.muhta.wallet';
+const TEAM_ID = 'BPT9Y96FJ8';
 
 const signer: Signer = {
   certDer: Deno.env.get('WALLET_CERT_DER') ?? '',
