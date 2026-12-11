@@ -45,6 +45,9 @@ export interface NoticeTemplate {
   scope?: 'city';
   /** أقصى طولٍ للمتن: خبرُ المدينة يُقصّ عند ١٧٨ حرفاً في الإشعار. */
   maxBody?: number;
+  /** عاجل: يُحفظ `urgency: 'urgent'` و`kind: 'alert'` كما يفعل
+   *  scripts/publish-urgent.mjs، ويُثبَّت حالةً في أعلى التطبيق. */
+  urgent?: true;
 }
 
 /** اسمُ يوم الغد بتقويم بغداد: «الأربعاء». */
@@ -141,5 +144,19 @@ export const NOTICE_TEMPLATES: NoticeTemplate[] = [
     hint: 'بلا قالب — العنوانُ والنصّ كما تكتبهما.',
     title: () => '',
     body: (v) => v.note,
+  },
+  {
+    // «ضع طريقة كتب التنبيه بصورة مباشرة من لوحة التحكم» — ١١ كانون الأول،
+    // بعد حريق الجسر الياباني الذي احتاج GitHub Actions ليُنشر.
+    key: 'urgent',
+    name: 'تنبيه عاجل',
+    fields: ['note'],
+    hours: 6,
+    suggest: null,
+    hint: 'حادثٌ أو خطرٌ على الطريق — يصل كلَّ الأجهزة بشارة «عاجل»، ويُثبَّت حالةً في أعلى التطبيق.',
+    title: () => 'عاجل: ',
+    body: (v) => v.note,
+    maxBody: 178,
+    urgent: true,
   },
 ];

@@ -263,14 +263,28 @@ export function PlatformNotice() {
       // وبلا اسمِ محطة، فلا يظهر في لوحة المحطات غير المسجّلة — شرطُ ظهورها
       // هناك `station_name is not null`.
       station_name: null,
+      ...(tpl.urgent ? { kind: 'alert', urgency: 'urgent' } : {}),
       send_at: sendAt.toISOString(),
       expires_at: new Date(sendAt.getTime() + hours * 3600_000).toISOString(),
       active: true,
       client_key: keyRef.current || null,
     });
+    // والحالةُ المثبّتة بعد الخبر لا قبله، ومرّةً واحدة: 23505 ضغطةٌ ثانية.
+    let storyErr: string | null = null;
+    if (tpl.urgent && !error) {
+      const s = await supabase.from('platform_stories').insert({
+        title: title.trim(),
+        lines: [body.trim()],
+        published_at: sendAt.toISOString(),
+        active: true,
+        pinned: true,
+      });
+      storyErr = s.error?.message ?? null;
+    }
     setBusy(false);
     // 23505 يعني أن ضغطةً سابقة وصلت. لا يُكرَّر الخبر، ولا يُقال «فشل».
     if (error && error.code !== '23505') return setErr(`تعذّر الحفظ: ${error.message}`);
+    if (storyErr) setErr(`جُدول الخبر، وتعذّر تثبيتُ الحالة: ${storyErr}`);
     keyRef.current = null;
     setReach(null);
     setEdited(false);
