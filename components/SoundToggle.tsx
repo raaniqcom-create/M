@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { haptic } from '@/lib/haptics';
 import { isMuted, setMuted } from '@/lib/alertSound';
 
 export function SoundToggle() {
@@ -9,6 +10,7 @@ export function SoundToggle() {
   useEffect(() => setMutedState(isMuted()), []);
 
   function toggle() {
+    haptic('light');
     const next = !muted;
     setMuted(next);
     setMutedState(next);

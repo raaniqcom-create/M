@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SkelRows } from './Skeleton';
 import { useSearchParams } from 'next/navigation';
 import { PRODUCT_LABELS } from '@/lib/products';
 import { normalizeName } from '@/lib/nearbyFuel';
 import { officialFor } from '@/lib/officialStations';
 import { roadCoords, shortAddress, wazeUrl } from '@/lib/scheduleRoute';
 import { baghdadDate, loadSchedule, type ScheduleRow } from '@/lib/scheduleData';
-import { MapPinIcon, SpinnerIcon } from './icons';
+import { MapPinIcon } from './icons';
 
 /** صفحةُ مكانٍ من جدول التوزيع — لمحطةٍ ليست مسجّلةً في المنصّة.
  *
@@ -94,9 +95,7 @@ export function PlaceScreen() {
       <section className="card mt-4 p-5">
         <h2 className="text-sm font-bold">المنتجات المعلنة في الجدول</h2>
         {rows === null ? (
-          <div className="flex justify-center py-6">
-            <SpinnerIcon className="h-5 w-5 text-brand" />
-          </div>
+          <SkelRows n={2} className="mt-1" />
         ) : days.size === 0 ? (
           <p className="mt-2 text-xs text-slate-400">لا شيءَ معلناً لها اليوم أو غداً.</p>
         ) : (

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { haptic } from '@/lib/haptics';
+import { SkelCards, SkelMap } from './Skeleton';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -16,9 +18,7 @@ import { CheckIcon, EyeIcon, EyeOffIcon, PlusIcon, SpinnerIcon } from './icons';
 const MapPicker = dynamic(() => import('./MapPicker'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-64 items-center justify-center rounded-xl bg-brand-50">
-      <SpinnerIcon className="h-5 w-5 text-brand" />
-    </div>
+    <SkelMap className="h-64" />
   ),
 });
 
@@ -407,6 +407,7 @@ export function WashRegisterForm() {
     }).catch(() => {});
 
     setBusy(false);
+    haptic('success');
     setDone(svcErr ? 'تعذّر حفظ الخدمات — أضفها من لوحتك لاحقاً.' : '');
   }
 
@@ -828,9 +829,7 @@ export function WashRegisterForm() {
       {step === 3 && (
         <div className="space-y-3">
           {!cfg ? (
-            <div className="flex justify-center py-6">
-              <SpinnerIcon className="h-5 w-5 text-brand" />
-            </div>
+            <SkelCards />
           ) : (
             <>
               {promo === 'free' && cfg.trial_days > 0 ? (

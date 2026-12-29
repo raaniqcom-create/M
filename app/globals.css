@@ -18,6 +18,21 @@
        paint behind the status bar opt out with .safe-top. */
     padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
+    /* الهاتفُ مقلوباً على جنبه: الكاميرا على الحافّة لا في الأعلى. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  /* ما مُرِّر لا يُقرأ تحت الساعة: ضبابٌ بلا لون، فيبقى الرأسُ الأخضرُ أخضر.
+     وارتفاعُه صفرٌ حيث لا شريطَ حالة. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top);
+    z-index: 45;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
   /* iOS zooms the page when a font-size < 16px input is focused — and the
      zoom stays after the keyboard goes, so the whole panel sits cut off at
@@ -55,13 +70,44 @@
 
 @layer components {
   .btn {
-    @apply flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors duration-200 disabled:opacity-50;
+    @apply flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-50;
+  }
+  /* الضغطةُ نابضٌ يُقاطَع: ضغطتان متلاحقتان تُكملان من حيث وصل الزرّ.
+     والسطرُ الأوّل للمتصفّحات التي لا تعرف linear() — تُسقط الثاني وتُبقيه. */
+  .press {
+    transition-property: transform, color, background-color, border-color, opacity;
+    transition-duration: theme('transitionDuration.spring'), 200ms, 200ms, 200ms, 200ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease, ease, ease, ease;
+  }
+  @supports (transition-timing-function: linear(0, 1)) {
+    .press {
+      transition-timing-function: theme('transitionTimingFunction.spring'), ease, ease, ease, ease;
+    }
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  /* هيكلُ التحميل: مكانُ السطر قبل أن يصل. */
+  .skel {
+    @apply relative block overflow-hidden rounded-lg bg-slate-200/70;
+  }
+  .skel::after {
+    content: '';
+    @apply absolute inset-0 animate-shimmer bg-gradient-to-l from-transparent via-white/60 to-transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skel::after {
+      display: none;
+    }
+    .press:active:not(:disabled) {
+      transform: none;
+    }
   }
   .btn-primary {
-    @apply btn bg-brand text-white active:bg-brand-600;
+    @apply btn press bg-brand text-white active:bg-brand-600;
   }
   .btn-ghost {
-    @apply btn border border-brand-100 bg-white text-brand-700 active:bg-brand-50;
+    @apply btn press border border-brand-100 bg-white text-brand-700 active:bg-brand-50;
   }
   .field {
     @apply min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-slate-900 placeholder:text-slate-400 focus:border-brand focus:outline-none;
@@ -98,32 +144,41 @@
   /* The drawer is anchored to the physical right and slides from it. Not a
      flex-order trick: with dir="rtl" that silently flips the panel to the
      left, which is where it was landing. */
-  .drawer-enter {
-    animation: drawer-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  .drawer {
+    transition:
+      transform theme('transitionDuration.spring') cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s;
   }
-  @keyframes drawer-in {
+  @supports (transition-timing-function: linear(0, 1)) {
+    .drawer {
+      transition-timing-function: theme('transitionTimingFunction.spring'), linear;
+    }
+  }
+  /* مغلقةٌ: خارج الشاشة، ولا تُخفى قبل أن تصل. */
+  .drawer[inert] {
+    transform: translateX(100%);
+    visibility: hidden;
+    transition-delay: 0s, theme('transitionDuration.spring');
+  }
+
+  @keyframes star-pop {
     from {
-      transform: translateX(100%);
-    }
-    to {
-      transform: translateX(0);
+      transform: scale(0.6);
     }
   }
-  .scrim-enter {
-    animation: scrim-in 220ms ease-out;
+  /* النجمةُ حين تُضيء — الارتدادُ المرئيُّ الوحيد في التطبيق. */
+  .star-pop {
+    animation: star-pop theme('transitionDuration.spring-pop') cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  @keyframes scrim-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
+  @supports (animation-timing-function: linear(0, 1)) {
+    .star-pop {
+      animation-timing-function: theme('transitionTimingFunction.spring-pop');
     }
   }
 
   /* filter panel opens without a jump: height + fade, respects reduced-motion */
   .panel-enter {
-    animation: panel-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   @keyframes panel-in {
     from {

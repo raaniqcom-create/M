@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { agoLabel } from '@/lib/freshness';
 import { actorName, describeChange, type ManagerRow, type UpdateRow } from '@/lib/updates';
-import { SpinnerIcon } from './icons';
 
 /** «سجلّ التحديثات» — آخرُ ثلاثين تحديثاً: من أيّ رقمٍ ومتى.
  *
@@ -55,9 +55,7 @@ export function StationUpdates({
           عرض السجلّ
         </button>
       ) : rows === null ? (
-        <div className="flex justify-center py-6">
-          <SpinnerIcon className="h-5 w-5 text-brand" />
-        </div>
+        <SkelRows n={5} className="mt-3" />
       ) : rows.length === 0 ? (
         <p className="mt-3 text-center text-xs text-slate-400">لا تحديثات بعد.</p>
       ) : (

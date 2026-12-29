@@ -144,7 +144,7 @@ export function StoryViewer({
           // الطبقتين الثابتتين. `justify-center` لا يعمل مع overflow فيُستعمل
           // `my-auto` على المحتوى. و«التوزيع غداً» صفراءُ كحلقتها.
           <div
-            className={`flex h-full w-full flex-col items-center overflow-y-auto px-7 pb-28 pt-24 text-center ${
+            className={`flex h-full w-full flex-col items-center overflow-y-auto px-7 pb-[calc(env(safe-area-inset-bottom)+7rem)] pt-[calc(env(safe-area-inset-top)+6rem)] text-center ${
               story.kind === 'tomorrow'
                 ? 'bg-gradient-to-b from-amber-700 via-amber-500 to-amber-400'
                 : 'bg-gradient-to-b from-brand-900 via-brand-700 to-brand'

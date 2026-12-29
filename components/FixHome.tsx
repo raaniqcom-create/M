@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SkelPanel } from './Skeleton';
 import {
   STATE_TEXT, STATE_TONE, STATUS_TEXT, STATUS_TONE, TONE_CLASS,
   ago, isOpen, loadAvailability, loadMyRequests, loadServices, loadVehicles,
@@ -9,7 +10,7 @@ import {
 import { useFixConfig, FixAdminBar } from './FixGate';
 import { FixIcon } from './FixIcon';
 import { Sheet } from './Sheet';
-import { ChevronLeftIcon, MapPinIcon, PlusIcon, SpinnerIcon, VehicleIcon } from './icons';
+import { ChevronLeftIcon, MapPinIcon, PlusIcon, VehicleIcon } from './icons';
 
 const CITY_KEY = 'fix.city';
 const SEEN_KEY = 'fix.seen';
@@ -143,9 +144,7 @@ export function FixHome() {
 
   if (intro === null) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <SpinnerIcon className="h-7 w-7 text-brand" />
-      </div>
+      <SkelPanel />
     );
   }
 

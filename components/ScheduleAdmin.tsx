@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelCards } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_LABELS } from '@/lib/products';
-import { SpinnerIcon } from './icons';
 import {
   applyOverrides,
   baghdadDate,
@@ -113,9 +113,7 @@ export function ScheduleAdmin() {
 
   if (rows === null) {
     return (
-      <div className="card flex justify-center p-8">
-        <SpinnerIcon className="h-5 w-5 text-brand" />
-      </div>
+      <SkelCards />
     );
   }
 

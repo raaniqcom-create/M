@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Sheet } from './Sheet';
 import { PRODUCT_LABELS } from '@/lib/products';
 import { ageLabel, hasRunOut } from '@/lib/hours';
 import type { FuelProduct, StationProduct } from '@/types/database';
@@ -86,35 +87,28 @@ export function StaleProductPopup({
     }
   }
 
-  useEffect(() => {
-    if (!one) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
   // ولا تُرسم قبل قراءة التخزين: وميضُ شاشةٍ تختفي أسوأُ من ألّا تظهر.
   if (!ready || !one) return null;
 
   const label = PRODUCT_LABELS[one.product];
 
   return (
-    <div
-      className="fixed inset-0 z-[65] flex items-end justify-center bg-black/50 p-4 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="stale-title"
-      onClick={close}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl border-2 border-traffic-red bg-white p-5 shadow-lift"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <p id="stale-title" className="text-base font-extrabold leading-relaxed text-traffic-red">
+    <Sheet
+      key={`${one.product}:${one.updated_at}`}
+      open
+      onClose={close}
+      title={`هل ما زال ${label} متوفراً؟`}
+      z={65}
+      className="border-x-2 border-t-2 border-traffic-red"
+      header={
+        <p className="text-base font-extrabold leading-relaxed text-traffic-red">
           هل ما زال {label} متوفراً؟
         </p>
-
-        <p className="mt-3 rounded-xl bg-red-50 p-2.5 text-[12px] font-bold leading-relaxed text-red-900">
+      }
+    >
+      {(dismiss) => (
+        <>
+        <p className="rounded-xl bg-red-50 p-2.5 text-[12px] font-bold leading-relaxed text-red-900">
           أعلنتَه {ageLabel(one.updated_at)} وما زال معروضاً للناس. إن نفد فأغلقه الآن — فلا
           يقطع أحدٌ الطريق إليك عبثاً.
         </p>
@@ -124,7 +118,7 @@ export function StaleProductPopup({
           disabled={busy}
           onClick={async () => {
             await onOff(one.product);
-            close();
+            dismiss();
           }}
           className="mt-4 min-h-[48px] w-full rounded-xl bg-traffic-red text-[13px] font-extrabold text-white disabled:opacity-50"
         >
@@ -135,7 +129,7 @@ export function StaleProductPopup({
           disabled={busy}
           onClick={async () => {
             await onKeep(one.product);
-            close();
+            dismiss();
           }}
           className="btn-ghost mt-2 w-full"
         >
@@ -143,12 +137,13 @@ export function StaleProductPopup({
         </button>
         <button
           type="button"
-          onClick={close}
+          onClick={dismiss}
           className="mt-2 w-full text-[11.5px] font-bold text-slate-400"
         >
           لاحقاً
         </button>
-      </div>
-    </div>
+        </>
+      )}
+    </Sheet>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { SkelPanel } from '@/components/Skeleton';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_LABELS, PRODUCT_ORDER } from '@/lib/products';
@@ -40,7 +41,7 @@ const STATUS_LABEL: Record<string, string> = {
 // and a station registered after the last build would 404 for the admin.
 export default function AdminStationPage() {
   return (
-    <Suspense fallback={<Center><SpinnerIcon className="h-6 w-6 text-brand" /></Center>}>
+    <Suspense fallback={<SkelPanel />}>
       <Panel />
     </Suspense>
   );
@@ -373,7 +374,7 @@ function Panel() {
     await load();
   }
 
-  if (allowed === null) return <Center><SpinnerIcon className="h-6 w-6 text-brand" /></Center>;
+  if (allowed === null) return <SkelPanel />;
   if (!allowed)
     return (
       <Center>

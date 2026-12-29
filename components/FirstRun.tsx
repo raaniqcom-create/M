@@ -163,7 +163,7 @@ export function FirstRun() {
       aria-modal="true"
       aria-label="مرحباً بك في المحطة التقنية"
     >
-      <div className="mx-auto max-w-md px-4 pb-10 pt-[calc(env(safe-area-inset-top)+2rem)]">
+      <div className="mx-auto max-w-md px-4 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(env(safe-area-inset-top)+2rem)]">
         <div className="text-center">
           <FuelIcon className="mx-auto h-10 w-10 text-brand" />
           <h1 className="mt-3 text-xl font-extrabold text-slate-800">المحطة التقنية</h1>

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { confirmDanger } from '@/lib/haptics';
+import { SkelListPage } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { pokeWashTick } from '@/lib/washConfig';
 import {
@@ -106,7 +108,7 @@ export function WashMyBookings() {
     const live = o.cars.filter(cancellable);
     if (live.length === 0) return;
     const many = !!o.cars[0].group_key && live.length > 1;
-    if (!confirm(many ? `إلغاء الطلب كامل (${live.length} سيارات)؟` : 'إلغاء الحجز؟')) return;
+    if (!confirmDanger(many ? `إلغاء الطلب كامل (${live.length} سيارات)؟` : 'إلغاء الحجز؟')) return;
     setErr('');
     setActing(o.key);
     const { data, error } = many
@@ -128,7 +130,7 @@ export function WashMyBookings() {
   async function editGroup(o: Order) {
     const live = o.cars.filter(cancellable);
     if (live.length === 0) return;
-    if (!confirm('تعديلُ موعد الطلب يُلغيه أوّلاً ثمّ تحجز بالموعد الجديد. متابعة؟')) return;
+    if (!confirmDanger('تعديلُ موعد الطلب يُلغيه أوّلاً ثمّ تحجز بالموعد الجديد. متابعة؟')) return;
     setErr('');
     setActing(o.key);
     const { data, error } = await supabase.rpc('cancel_wash_group', { p_group: o.cars[0].group_key, p_phone: live[0].phone });
@@ -143,9 +145,7 @@ export function WashMyBookings() {
 
   if (rows === null) {
     return (
-      <main className="flex justify-center py-16">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </main>
+      <SkelListPage />
     );
   }
   if (rows.length === 0) {

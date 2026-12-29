@@ -13,6 +13,8 @@ import {
 } from '@/lib/alertSound';
 import { useSession } from '@/lib/useSession';
 import { useNativeApp } from '@/lib/useNativeApp';
+import { useBackToClose } from '@/lib/overlay';
+import { haptic, hapticsOn, hapticsSupported, setHaptics } from '@/lib/haptics';
 import { shareApp } from '@/lib/shareApp';
 import { useRation } from '@/lib/useRation';
 import { CANS } from '@/lib/cans';
@@ -61,6 +63,9 @@ export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) 
   // The picker stays folded away: opening a menu should never make a phone
   // make a noise, and the tone is chosen once and then forgotten about.
   const [picking, setPicking] = useState(false);
+  /** `null` = جهازٌ لا يهتزّ، فلا مفتاحَ يُعرض له. */
+  const [vibrates, setVibrates] = useState<boolean | null>(null);
+  useEffect(() => setVibrates(hapticsSupported() ? hapticsOn() : null), []);
   const [shareNote, setShareNote] = useState<string | null>(null);
   // عنوانُ بند الجدول يتبع ما تعرضه الصفحةُ فعلاً لا ما يرجّحه الانقلاب —
   // وإلا قرأ الفاتحُ «محطات غداً» في القائمة و«محطات اليوم» في الصفحة.
@@ -113,13 +118,8 @@ export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) 
     };
   }, [open]);
 
-  // Escape closes it, the way every other dialog on a phone browser behaves
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  // Escape and the Android back button close it.
+  useBackToClose(open, () => setOpen(false));
 
   function chooseTone(t: Tone) {
     setTone(t);
@@ -139,6 +139,7 @@ export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) 
   }
 
   function toggleMute() {
+    haptic('light');
     const next = !muted;
     setMuted(next);
     setMutedState(next);
@@ -159,18 +160,24 @@ export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) 
         </svg>
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="القائمة">
+        <div
+          className={`fixed inset-0 z-50 overflow-hidden ${open ? '' : 'pointer-events-none'}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="القائمة"
+          aria-hidden={!open}
+        >
           <button
             type="button"
             aria-label="إغلاق القائمة"
             onClick={() => setOpen(false)}
-            className="scrim-enter absolute inset-0 bg-black/40"
+            tabIndex={open ? 0 : -1}
+            className={`absolute inset-0 bg-black/40 transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0'}`}
           />
 
           {/* Pinned to the physical right and slid in from it. Anchoring by
               flex order instead flips with dir="rtl" and lands on the left. */}
-          <aside className="drawer-enter absolute inset-y-0 right-0 flex w-[86%] max-w-[20rem] flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-lift">
+          <aside inert={!open} className="drawer absolute inset-y-0 right-0 flex w-[86%] max-w-[20rem] flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-lift">
             <div className="flex items-start justify-between bg-gradient-to-b from-brand-700 to-brand px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] text-white">
               <div>
                 <p className="text-base font-extrabold">المحطة التقنية</p>
@@ -425,6 +432,32 @@ export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) 
                     />
                   </span>
                 </button>
+
+                {vibrates !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHaptics(!vibrates);
+                      setVibrates(!vibrates);
+                      haptic('light');
+                    }}
+                    aria-pressed={vibrates}
+                    className="mt-2 flex w-full items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
+                  >
+                    <span>{vibrates ? 'الاهتزاز يعمل' : 'الاهتزاز متوقف'}</span>
+                    <span
+                      className={`h-5 w-9 rounded-full p-0.5 transition-colors duration-200 ${
+                        vibrates ? 'bg-brand' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`block h-4 w-4 rounded-full bg-white transition-transform duration-200 ${
+                          vibrates ? '-translate-x-4' : ''
+                        }`}
+                      />
+                    </span>
+                  </button>
+                )}
               </div>
 
 
@@ -467,7 +500,6 @@ export function SideMenu({ onAvailableOnly }: { onAvailableOnly?: () => void }) 
             </nav>
           </aside>
         </div>
-      )}
     </>
   );
 }

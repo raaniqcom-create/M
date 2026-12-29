@@ -1,9 +1,10 @@
 'use client';
 
 import { readFailure } from '@/lib/fn';
+import { SkelCards } from '@/components/Skeleton';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { FuelIcon, InfoIcon, PlusIcon, SpinnerIcon } from '@/components/icons';
+import { FuelIcon, InfoIcon, PlusIcon } from '@/components/icons';
 
 interface Announcement {
   id: string;
@@ -77,9 +78,7 @@ export default function NewsPage() {
       )}
 
       {!netErr && items === null && (
-        <div className="mt-8 flex justify-center">
-          <SpinnerIcon className="h-6 w-6 text-brand" />
-        </div>
+        <SkelCards n={3} lines={3} className="mt-4 space-y-4" />
       )}
 
       {items?.length === 0 && (

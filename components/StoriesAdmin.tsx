@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelCards } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { ageLabel } from '@/lib/hours';
 import { DAY_TOKEN, platformStory, type PlatformStoryRow } from '@/lib/stories';
@@ -238,9 +239,7 @@ export function StoriesAdmin() {
       <section>
         <h2 className="mb-2 px-1 text-[12px] font-extrabold text-slate-500">الحالات المنشورة</h2>
         {rows === null ? (
-          <div className="flex justify-center py-6">
-            <SpinnerIcon className="h-6 w-6 text-brand" />
-          </div>
+          <SkelCards />
         ) : rows.length === 0 ? (
           <p className="card p-4 text-center text-xs text-slate-400">لا حالات بعد — الأولى تُنشر من النموذج أعلاه.</p>
         ) : (

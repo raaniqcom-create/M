@@ -22,7 +22,7 @@ export function IconGrid({ items, label }: { items: IconGridItem[]; label: strin
   return (
     <nav aria-label={label} className="grid grid-cols-4 gap-2">
       {items.map(({ key, label: text, icon: Icon, badge, tone, active, onClick, href }) => {
-        const cls = `relative flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[11px] font-bold leading-tight ${
+        const cls = `press relative flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[11px] font-bold leading-tight ${
           tone === 'red'
             ? 'bg-red-50 text-traffic-red'
             : active

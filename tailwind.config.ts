@@ -1,4 +1,8 @@
 import type { Config } from 'tailwindcss';
+import { SPRINGS, springCss } from './lib/motion';
+
+const spring = springCss(SPRINGS.sheet);
+const pop = springCss(SPRINGS.pop);
 
 export default {
   // lib/ belongs here: the traffic and product palettes live in lib/products.ts
@@ -34,7 +38,13 @@ export default {
       fontFamily: {
         sans: ['var(--font-tajawal)', 'system-ui', 'sans-serif'],
       },
+      // نوابضُ `lib/motion.ts` نفسُها. وما لا يعرف `linear()` من المتصفّحات
+      // القديمة يسقط إلى منحنى قريب — انظر `.spring` في globals.css.
+      transitionTimingFunction: { spring: spring.easing, 'spring-pop': pop.easing },
+      transitionDuration: { spring: `${spring.ms}ms`, 'spring-pop': `${pop.ms}ms` },
       keyframes: {
+        // لمعةٌ واحدةٌ لكلّ هياكل التحميل
+        shimmer: { from: { transform: 'translateX(100%)' }, to: { transform: 'translateX(-100%)' } },
         // Slides exactly one copy of the duplicated track, so the loop is
         // seamless. Runs -50% -> 0 so headlines travel left-to-right.
         ticker: {
@@ -58,6 +68,7 @@ export default {
       },
       animation: {
         ticker: 'ticker 32s linear infinite',
+        shimmer: 'shimmer 1.6s ease-in-out infinite',
         'fade-slide': 'fade-slide 6s ease-in-out infinite',
         'pulse-ring': 'pulse-ring 1.8s ease-out infinite',
         blink: 'blink 1.4s ease-in-out infinite',

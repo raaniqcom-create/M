@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SkelCards } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { num } from '@/lib/num';
-import { SpinnerIcon } from '@/components/icons';
 
 /** أرقامُ الفرع — أعدادٌ بلا أشخاص.
  *
@@ -77,9 +77,7 @@ export function BranchStats() {
   }
   if (!stats) {
     return (
-      <div className="flex justify-center py-16">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </div>
+      <SkelCards n={4} lines={4} />
     );
   }
 

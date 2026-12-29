@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { haptic } from '@/lib/haptics';
 import {
   ALERTS_CHANGED,
   NO_PREFS,
@@ -36,9 +37,14 @@ export function AlertTiming() {
   async function apply(next: AlertPrefs) {
     setBusy(true);
     setFailed(false);
-    const ok = await savePrefs(next);
-    if (ok) setPrefs(next);
-    else setFailed(true);
+    const before = prefs;
+    setPrefs(next);
+    haptic('light');
+    if (!(await savePrefs(next))) {
+      setPrefs(before);
+      setFailed(true);
+      haptic('error');
+    }
     setBusy(false);
   }
 

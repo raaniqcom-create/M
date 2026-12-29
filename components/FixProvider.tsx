@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelListPage } from './Skeleton';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { ANBAR_CITIES } from '@/lib/cities';
@@ -100,7 +101,7 @@ export function FixJoin() {
   }
 
   if (signedIn === null) {
-    return <div className="flex min-h-[60vh] items-center justify-center"><SpinnerIcon className="h-7 w-7 text-brand" /></div>;
+    return <SkelListPage />;
   }
 
   if (mine) {
@@ -237,7 +238,7 @@ export function FixProviderScreen() {
   }, [refresh]);
 
   if (mine === null) {
-    return <div className="flex min-h-[60vh] items-center justify-center"><SpinnerIcon className="h-7 w-7 text-brand" /></div>;
+    return <SkelListPage />;
   }
 
   if (mine === 'none') {

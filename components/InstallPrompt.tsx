@@ -111,7 +111,7 @@ export function InstallPrompt() {
     //
     // والقيمة تُحسب من ارتفاع الشريط ومنطقة الهاتف الآمنة معاً، لا تُقدَّر.
     <div
-      className="fixed inset-x-0 z-50 px-4 pb-2"
+      className="fixed inset-x-0 z-[45] px-4 pb-2"
       style={{ bottom: 'calc(6.5rem + env(safe-area-inset-bottom))' }}
     >
       <div className="mx-auto max-w-md rounded-2xl border border-brand-100 bg-white p-4 shadow-lift">

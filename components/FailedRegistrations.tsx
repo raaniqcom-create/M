@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { ageLabel } from '@/lib/hours';
 import { whatsappRequestDetails, whatsappResumeRegistration } from '@/lib/phone';
-import { SpinnerIcon } from './icons';
 
 interface Attempt {
   phone: string;
@@ -46,9 +46,7 @@ export function FailedRegistrations() {
 
   if (rows === null) {
     return (
-      <section className="card p-4">
-        <SpinnerIcon className="h-4 w-4" />
-      </section>
+      <SkelRows n={2} className="card p-4" />
     );
   }
 

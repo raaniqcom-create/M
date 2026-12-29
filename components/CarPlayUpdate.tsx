@@ -66,7 +66,7 @@ export function CarPlayUpdate() {
       aria-label="تحديث التطبيق"
       className="fixed inset-0 z-[96] overflow-y-auto bg-gradient-to-b from-brand-900 via-brand-700 to-brand text-white"
     >
-      <div className="mx-auto flex min-h-full max-w-md flex-col items-center px-5 pb-10 pt-12 text-center">
+      <div className="mx-auto flex min-h-full max-w-md flex-col items-center px-5 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(env(safe-area-inset-top)+3rem)] text-center">
         <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold tracking-wide">
           تحديثٌ مطلوب · 3 ميغا فقط
         </span>

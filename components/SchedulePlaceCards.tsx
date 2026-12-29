@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { SkelCards } from './Skeleton';
 import {
   applyOverrides,
   baghdadDate,
@@ -144,6 +145,7 @@ export function SchedulePlaceCards({
     });
   }, [rows, cities, product, query]);
 
+  if (rows === null) return <SkelCards n={4} />;
   if (!places.length) return null;
 
   return (

@@ -1,6 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { confirmDanger, haptic } from '@/lib/haptics';
+import { settle } from '@/lib/optimistic';
+import { SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { CITY_NAMES } from '@/lib/cities';
 import { num } from '@/lib/num';
@@ -164,13 +167,23 @@ export function WashAdsAdmin({ washes }: { washes: CarWash[] }) {
   }
 
   async function toggle(a: WashAd) {
-    const { error } = await supabase.from('wash_ads').update({ active: !a.active }).eq('id', a.id);
-    if (error) return setErr(error.message);
-    void load();
+    const show = (active: boolean) =>
+      setRows((r) => r?.map((x) => (x.id === a.id ? { ...x, active } : x)) ?? r);
+    show(!a.active);
+    haptic('light');
+    const { ok, value } = await settle(`wash-ad:${a.id}`, !a.active, !!a.active, async (active) => {
+      const { error } = await supabase.from('wash_ads').update({ active }).eq('id', a.id);
+      return !error;
+    });
+    show(value);
+    if (!ok) {
+      haptic('error');
+      setErr('تعذّر الحفظ.');
+    }
   }
 
   async function remove(a: WashAd) {
-    if (!confirm(`حذف «${a.title}»؟`)) return;
+    if (!confirmDanger(`حذف «${a.title}»؟`)) return;
     const { error } = await supabase.from('wash_ads').delete().eq('id', a.id);
     if (error) return setErr(error.message);
     if (editing === a.id) close();
@@ -188,7 +201,7 @@ export function WashAdsAdmin({ washes }: { washes: CarWash[] }) {
       )}
 
       {!rows ? (
-        <SpinnerIcon className="mx-auto h-5 w-5 text-brand" />
+        <SkelRows n={3} boxed />
       ) : rows.length === 0 ? (
         <p className="text-sm text-slate-400">لا إعلاناتَ بعد.</p>
       ) : (

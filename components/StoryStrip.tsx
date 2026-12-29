@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { SkelStories } from './Skeleton';
 import { FuelIcon } from './icons';
 import { StoryViewer } from './StoryViewer';
 import { ageLabel } from '@/lib/hours';
@@ -29,6 +30,8 @@ export function StoryStrip({
   const [open, setOpen] = useState<number | null>(null);
   // حالاتُ المنصّة من القاعدة — تكتبها الإدارةُ من «الحالات» بلا بناء.
   const [platform, setPlatform] = useState<PlatformStoryRow[]>([]);
+  /** جاء الجوابُ أو فشل — وقبله يُحجز المكانُ كي لا تقفز القائمة. */
+  const [asked, setAsked] = useState(false);
   // تنبيهاتُ «التوزيع غداً لا اليوم» — RLS يُبقي النشطَ المرسَلَ غيرَ المنتهي.
   const [tomorrow, setTomorrow] = useState<TomorrowNoticeRow[]>([]);
   useEffect(() => {
@@ -39,7 +42,11 @@ export function StoryStrip({
       .order('pinned', { ascending: false })
       .order('published_at', { ascending: false })
       .limit(5)
-      .then(({ data }) => alive && data && setPlatform(data as PlatformStoryRow[]));
+      .then(({ data }) => {
+        if (!alive) return;
+        if (data) setPlatform(data as PlatformStoryRow[]);
+        setAsked(true);
+      });
     supabase
       .from('announcements')
       .select('id, title, body, subject, origin_city, cities, product, sent_at')
@@ -62,7 +69,7 @@ export function StoryStrip({
     if (open === null) setTick((t) => t + 1);
   }, [open]);
 
-  if (!stories.length) return null;
+  if (!stories.length) return asked ? null : <SkelStories />;
 
   return (
     <>

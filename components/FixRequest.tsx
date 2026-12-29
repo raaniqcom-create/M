@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { SkelListPage, SkelMap } from './Skeleton';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -20,9 +21,7 @@ import {
 const MapPicker = dynamic(() => import('./MapPicker'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-56 items-center justify-center rounded-xl bg-brand-50">
-      <SpinnerIcon className="h-5 w-5 text-brand" />
-    </div>
+    <SkelMap className="h-56" />
   ),
 });
 
@@ -176,9 +175,7 @@ export function FixRequest() {
 
   if (signedIn === null || services === null) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <SpinnerIcon className="h-7 w-7 text-brand" />
-      </div>
+      <SkelListPage />
     );
   }
 

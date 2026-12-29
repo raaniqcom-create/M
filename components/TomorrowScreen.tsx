@@ -224,7 +224,7 @@ export function TomorrowScreen() {
         aria-label={`محطات ${when}`}
         className="fixed inset-0 z-[84] overflow-y-auto bg-gradient-to-b from-brand via-brand-600 to-brand-700 text-center text-white"
       >
-        <div className="flex min-h-full flex-col items-center justify-center px-5 py-8">
+        <div className="flex min-h-full flex-col items-center justify-center px-5 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/icons/icon-192.png"
@@ -284,7 +284,7 @@ export function TomorrowScreen() {
        *  معروفة: حين يفيض المحتوى يخرج نصفُ الفائض فوق حافّة التمرير — فلا
        *  يُبلَغ بسحبٍ ولا بغيره. أي أنّ جدولاً طويلاً، أو خطَّ نظامٍ مكبَّراً، أو
        *  هاتفاً قصيراً، كان يبتلع الشعارَ وسطرَ العنوان. */}
-      <div className="flex min-h-full flex-col items-center justify-center px-5 py-8">
+      <div className="flex min-h-full flex-col items-center justify-center px-5 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+2rem)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/icons/icon-192.png"

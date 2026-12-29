@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { RetryButton, SkelCards, SkelMap } from './Skeleton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { loadCachedStations, loadStations } from '@/lib/stations';
@@ -15,7 +16,6 @@ import {
 } from '@/lib/products';
 import { CITY_NAMES } from '@/lib/cities';
 import { ProductsDashboard } from './ProductsDashboard';
-import { SpinnerIcon } from './icons';
 import { StaleBanner } from './StaleBanner';
 import type { FuelProduct, StationWithStatus } from '@/types/database';
 
@@ -24,9 +24,7 @@ import type { FuelProduct, StationWithStatus } from '@/types/database';
 const BranchMap = dynamic(() => import('./BranchMap'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[320px] items-center justify-center rounded-2xl bg-brand-50">
-      <SpinnerIcon className="h-6 w-6 text-brand" />
-    </div>
+    <SkelMap className="h-[320px]" />
   ),
 });
 
@@ -276,14 +274,13 @@ export function BranchBoard() {
     return (
       <section className="card p-5">
         <p className="text-xs font-bold text-traffic-red">تعذّر تحميل المحطات. أعد فتح الصفحة.</p>
+<RetryButton />
       </section>
     );
   }
   if (!stations) {
     return (
-      <div className="flex justify-center py-16">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </div>
+      <SkelCards n={4} lines={4} />
     );
   }
 

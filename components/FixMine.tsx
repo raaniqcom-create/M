@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelListPage } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import {
   STATUS_TEXT, TABS, TIMELINE, ago, baghdadTime, iqd, isOpen, loadEvents,
@@ -12,7 +13,7 @@ import { StatusBadge } from './FixHome';
 import { FixIcon } from './FixIcon';
 import { Sheet } from './Sheet';
 import {
-  CheckIcon, ChevronLeftIcon, ListIcon, NavigationIcon, PhoneIcon, SpinnerIcon, StarIcon,
+  CheckIcon, ChevronLeftIcon, ListIcon, NavigationIcon, PhoneIcon, StarIcon,
 } from './icons';
 
 /** «طلباتي» — القائمةُ والتتبّع في صفحةٍ واحدة.
@@ -60,9 +61,7 @@ export function FixMine() {
 
   if (signedIn === null || rows === null) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <SpinnerIcon className="h-7 w-7 text-brand" />
-      </div>
+      <SkelListPage />
     );
   }
 

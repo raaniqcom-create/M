@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { confirmDanger } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
 import { callFn } from '@/lib/fn';
 import { normalizePhone } from '@/lib/phone';
@@ -88,7 +89,7 @@ export function AdminStationManagers({
   }
 
   async function remove(m: ManagerRow) {
-    if (!confirm(`حذف الحساب ${loginOf(m)} من موظّفي «${stationName}»؟\n\nيفقد الدخول والإشعارات فوراً؛ حسابه يبقى ليُعاد لاحقاً.`)) return;
+    if (!confirmDanger(`حذف الحساب ${loginOf(m)} من موظّفي «${stationName}»؟\n\nيفقد الدخول والإشعارات فوراً؛ حسابه يبقى ليُعاد لاحقاً.`)) return;
     setBusy(`rm:${m.user_id}`);
     const { error } = await supabase.from('station_managers').delete().eq('user_id', m.user_id);
     setBusy(null);

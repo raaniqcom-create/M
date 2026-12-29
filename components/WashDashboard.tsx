@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelStats } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { num } from '@/lib/num';
 import { bgdDate, iqd, limitLabel, ratingLine } from '@/lib/wash';
-import { SpinnerIcon } from './icons';
 
 interface Dash {
   created: number;
@@ -81,7 +81,7 @@ export function WashDashboard({ washId }: { washId: string }) {
       {range === 'month' && <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="field" dir="ltr" aria-label="الشهر" />}
       {err && <p role="alert" className="text-xs text-traffic-red">{err}</p>}
       {!d ? (
-        <SpinnerIcon className="mx-auto h-5 w-5 text-brand" />
+        <SkelStats n={9} />
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2">

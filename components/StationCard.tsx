@@ -215,13 +215,15 @@ export function StationCard({
             aria-pressed={isFavorite}
             aria-label={isFavorite ? 'محطتك المفضلة — اضغط لإلغائها' : 'اجعلها محطة مفضلة ليصلك إشعارها'}
             title={isFavorite ? 'محطتك المفضلة — يصلك إشعارها' : 'اجعلها مفضلة ليصلك إشعار توفّر الوقود'}
-            className={`flex min-h-[34px] items-center justify-center gap-1 rounded-lg text-[10px] font-bold ${
+            className={`press flex min-h-[34px] items-center justify-center gap-1 rounded-lg text-[10px] font-bold ${
               isFavorite
                 ? 'bg-brand-50 text-traffic-yellow'
                 : 'text-slate-500 active:bg-slate-50'
             }`}
           >
-            <StarIcon filled={isFavorite} />
+            <span key={String(isFavorite)} className={isFavorite ? 'star-pop' : undefined}>
+              <StarIcon filled={isFavorite} />
+            </span>
             {/* الزرّ يقول ما سيحدث حين لا تكون متابَعة، وما هو قائمٌ حين
                 تكون. وزرٌّ يصف حالةً وهو دعوةٌ للفعل يُربك الإصبع. */}
             {isFavorite ? 'محطتك المفضلة' : 'اجعلها محطة مفضلة'}

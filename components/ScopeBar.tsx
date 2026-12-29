@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { haptic } from '@/lib/haptics';
 import { PLATFORM_CITIES } from '@/lib/cities';
 import { PRODUCT_LABELS } from '@/lib/products';
 import { plural } from '@/lib/freshness';
@@ -58,6 +59,7 @@ export function ScopeBar({
   const extra = allAnbar || !active ? 0 : active.length - 1;
 
   function toggle(city: string) {
+    haptic('light');
     const base = active ?? [];
     const next = base.includes(city)
       ? base.filter((c) => c !== city)
@@ -101,7 +103,10 @@ export function ScopeBar({
               key={product}
               type="button"
               aria-pressed={on}
-              onClick={() => onPickProduct(product)}
+              onClick={() => {
+                haptic('light');
+                onPickProduct(product);
+              }}
               className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1.5 text-[11px] font-bold transition-colors ${
                 on ? 'border-white bg-white text-brand-800' : 'border-white/25 bg-white/15 text-white'
               }`}

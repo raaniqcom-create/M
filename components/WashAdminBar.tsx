@@ -37,7 +37,7 @@ export function WashAdminBar() {
     { label: 'الإدارة', href: '/admin/', on: false },
   ];
   return (
-    <nav aria-label="وضع الإدارة" dir="rtl" className="sticky top-0 z-50 flex items-center gap-1 overflow-x-auto bg-slate-900 px-3 py-1.5 text-[11px] text-slate-200 no-scrollbar">
+    <nav aria-label="وضع الإدارة" dir="rtl" className="sticky top-[env(safe-area-inset-top)] z-50 flex items-center gap-1 overflow-x-auto bg-slate-900 px-3 py-1.5 text-[11px] text-slate-200 no-scrollbar">
       <span className="me-1 shrink-0 font-bold text-amber-300">وضع الإدارة — استعرض كـ:</span>
       {views.map((v) => (
         <a key={v.label} href={v.href} className={`shrink-0 rounded-full px-2.5 py-1 font-bold ${v.on ? 'bg-brand text-white' : 'bg-white/10 text-slate-100'}`}>

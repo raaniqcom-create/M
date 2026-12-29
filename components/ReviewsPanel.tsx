@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { haptic } from '@/lib/haptics';
+import { SkelCards } from './Skeleton';
 import { supabase } from '@/lib/supabase';
-import { CheckIcon, SpinnerIcon, XIcon } from './icons';
+import { CheckIcon, XIcon } from './icons';
 import type { StationReview } from '@/lib/reviews';
 
 type Row = StationReview & { station: string };
@@ -38,19 +40,23 @@ export function ReviewsPanel() {
 
   async function decide(id: string, status: 'approved' | 'rejected') {
     setBusy(id);
+    const before = rows;
     setRows((prev) => (prev ?? []).filter((r) => r.id !== id));
-    await supabase
+    const { error } = await supabase
       .from('station_reviews')
       .update({ status, reviewed_at: new Date().toISOString() })
       .eq('id', id);
+    if (error) {
+      setRows(before);
+      haptic('error');
+      alert('تعذّر الحفظ. تحقّق من الاتصال وأعد المحاولة.');
+    }
     setBusy(null);
   }
 
   if (rows === null) {
     return (
-      <div className="flex justify-center py-10">
-        <SpinnerIcon className="h-5 w-5 text-slate-400" />
-      </div>
+      <SkelCards />
     );
   }
 

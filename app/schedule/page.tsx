@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SkelCards, SkelMap } from '@/components/Skeleton';
 import dynamic from 'next/dynamic';
 import { ScheduleBoard } from '@/components/ScheduleBoard';
-import { SpinnerIcon, FuelIcon } from '@/components/icons';
+import { FuelIcon } from '@/components/icons';
 import { readFailure, withDeadline } from '@/lib/fn';
 import { readChoice } from '@/lib/alerts';
 import {
@@ -24,9 +25,7 @@ import {
 const ScheduleMap = dynamic(() => import('@/components/ScheduleMap'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[55vh] items-center justify-center rounded-2xl bg-brand-50">
-      <SpinnerIcon className="h-6 w-6 text-brand" />
-    </div>
+    <SkelMap className="h-[55vh]" />
   ),
 });
 
@@ -109,9 +108,7 @@ export default function SchedulePage() {
         )}
 
         {!failed && groups === null && (
-          <div className="flex justify-center py-10">
-            <SpinnerIcon className="h-6 w-6 text-brand" />
-          </div>
+          <SkelCards n={4} lines={3} />
         )}
 
         {/* ── والقائمةُ أوّلاً دائماً ──────────────────────────────────────

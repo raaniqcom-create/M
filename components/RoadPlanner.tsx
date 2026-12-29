@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { SkelMap } from './Skeleton';
 import dynamic from 'next/dynamic';
 import {
   withApproved,
@@ -25,9 +26,7 @@ import { FuelIcon, MapPinIcon, SearchIcon, SpinnerIcon } from './icons';
 const RoadMap = dynamic(() => import('./RoadMap'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[320px] items-center justify-center rounded-2xl bg-brand-50">
-      <SpinnerIcon className="h-6 w-6 text-brand" />
-    </div>
+    <SkelMap className="h-[320px]" />
   ),
 });
 

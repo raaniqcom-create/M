@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelListPage } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { ADMIN_WA } from '@/lib/phone';
 import { dateLine, daysLeft, firstMonthPrice, iqd, type CarWash, type WashPayment } from '@/lib/wash';
@@ -189,9 +190,7 @@ export function WashSubscriptionScreen() {
 
   if (auth === 'checking' || (auth === 'ok' && wash === undefined)) {
     return (
-      <main className="flex min-h-dvh items-center justify-center">
-        <SpinnerIcon className="h-7 w-7 text-brand" />
-      </main>
+      <SkelListPage n={3} />
     );
   }
 

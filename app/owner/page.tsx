@@ -1,6 +1,8 @@
 'use client';
 
 import { readFailure } from '@/lib/fn';
+import { confirmDanger, haptic } from '@/lib/haptics';
+import { SkelPanel } from '@/components/Skeleton';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -35,7 +37,7 @@ import { ChangePassword } from '@/components/ChangePassword';
 import { FRESH_HOURS, WITHDRAW_HOURS, ageLabel, hasRunOut, runsOutFromClock } from '@/lib/hours';
 import { DeleteAccount } from '@/components/DeleteAccount';
 import type { ExpectedPeriod } from '@/lib/hours';
-import { FuelIcon, LogOutIcon, SpinnerIcon } from '@/components/icons';
+import { FuelIcon, LogOutIcon } from '@/components/icons';
 import { OwnerHomeIcons, type OwnerView } from '@/components/OwnerHomeIcons';
 import { OwnerComplaints } from '@/components/OwnerComplaints';
 import { OwnerLocation } from '@/components/OwnerLocation';
@@ -227,6 +229,7 @@ export default function OwnerPage() {
     setSavingProduct(product);
     setSaveErr(null);
     setProducts((prev) => prev.map((p) => (p.product === product ? { ...p, ...patch } : p)));
+    haptic('light');
 
     const { error } = await supabase
       .from('station_products')
@@ -240,6 +243,7 @@ export default function OwnerPage() {
         setProducts((prev) => prev.map((p) => (p.product === product ? before : p)));
       }
       setSaveErr('تعذّر الحفظ — تحقّق من اتصالك وأعد المحاولة.');
+      haptic('error');
       return false;
     }
 
@@ -468,11 +472,13 @@ export default function OwnerPage() {
         .then(async (r) => {
           if (r.ok) {
             // ما أُعلن لا يُعاد إعلانه بضغطة إرسالٍ ثانية.
+            haptic('success');
             setChanged(new Set());
             return;
           }
           // ورسالة الخادم تُعرض كما هي: «محطتك مغلقة الآن» جوابٌ يفهمه المالك
           // ويتصرّف به، بينما «أبلِغ الإدارة» في هذا الموضع يُرسله إلى لا شيء.
+          haptic('error');
           const said = await r.json().catch(() => null);
           setNotifyNote(
             said?.error ?? 'حُفظت الحالة، لكن تعذّر إرسال الإشعار للمشتركين. أبلِغ الإدارة.'
@@ -540,7 +546,7 @@ export default function OwnerPage() {
     // والإغلاقُ يُخفي المحطةَ عن كلّ سطح، وهو أيقونةٌ واحدةٌ بين ثمانٍ يُخطئها
     // الإبهام — وثلاثٌ من تسعٍ وأربعين وُجدت عالقةً مغلقةً وأصحابُها لا يعلمون.
     // فيُسأل عنه مرّةً. والفتحُ لا يُسأل عنه: من عاد لا يُعرقَل.
-    if (next && !confirm('إغلاق المحطة مؤقتاً؟ لن تظهر للناس حتى تُعيد فتحها.')) return;
+    if (next && !confirmDanger('إغلاق المحطة مؤقتاً؟ لن تظهر للناس حتى تُعيد فتحها.')) return;
     const patch = next
       ? { temp_closed: true, manual_traffic_level: null, manual_traffic_set_at: null }
       : { temp_closed: false };
@@ -564,6 +570,7 @@ export default function OwnerPage() {
     const next = activeTrafficLevel(station) === level ? null : level;
     const now = new Date().toISOString();
     setStation({ ...station, manual_traffic_level: next, manual_traffic_set_at: now });
+    haptic('light');
 
     const { error } = await supabase
       .from('stations')
@@ -638,9 +645,7 @@ export default function OwnerPage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-dvh items-center justify-center">
-        <SpinnerIcon className="h-6 w-6 text-slate-400" />
-      </main>
+      <SkelPanel />
     );
   }
 
@@ -699,7 +704,7 @@ export default function OwnerPage() {
       {dirty && (
         <div
           role="status"
-          className="sticky top-0 z-30 -mx-4 mt-3 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-[12px] font-bold text-amber-900"
+          className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mt-3 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-[12px] font-bold text-amber-900"
         >
           عند إتمام ضبط المنتجات اضغط «{willNotify ? 'أرسل إشعاراً' : 'احفظ الحالة'}»
         </div>

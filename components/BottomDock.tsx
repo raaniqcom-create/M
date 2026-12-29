@@ -1,6 +1,7 @@
 'use client';
 
 import { num } from '@/lib/num';
+import { haptic } from '@/lib/haptics';
 import { useEffect, useState } from 'react';
 import { useSiteStats } from '@/lib/useSiteStats';
 import { NewsTicker } from './NewsTicker';
@@ -121,7 +122,7 @@ export function Tab({
   /** الزرّ الأوسط: قرصٌ أخضر مرفوع، لا أيقونةٌ رمادية كأخواتها. */
   hero?: boolean;
 }) {
-  const cls = `relative flex min-h-[52px] flex-col items-center justify-end gap-1 px-0.5 pb-2 pt-2 transition-colors ${
+  const cls = `press relative flex min-h-[52px] flex-col items-center justify-end gap-1 px-0.5 pb-2 pt-2 ${
     hero ? 'text-brand-700' : active ? 'text-brand' : 'text-slate-500'
   }`;
   const inner = (
@@ -161,7 +162,15 @@ export function Tab({
     );
   }
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={cls}>
+    <button
+      type="button"
+      onClick={() => {
+        haptic('light');
+        onClick?.();
+      }}
+      aria-pressed={active}
+      className={cls}
+    >
       {inner}
     </button>
   );

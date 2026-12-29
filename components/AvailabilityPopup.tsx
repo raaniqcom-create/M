@@ -6,6 +6,7 @@ import { forCities, type OpenAnnouncement } from '@/lib/announcements';
 import { PRODUCT_LABELS } from '@/lib/products';
 import { agoLabel } from '@/lib/freshness';
 import { FuelIcon, XIcon } from './icons';
+import { Sheet } from './Sheet';
 
 const SEEN = 'ann-seen:';
 
@@ -68,33 +69,33 @@ export function AvailabilityPopup({
   if (!ready || !one) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="ann-title"
-      onClick={() => close(one.id)}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-lift"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Sheet
+      key={one.id}
+      open
+      onClose={() => close(one.id)}
+      title="وصل الآن"
+      // فوق بطاقة التثبيت (٤٥) وتحت شاشة أوّل الدخول (٦٠).
+      z={55}
+      header={(dismiss) => (
         <div className="flex items-start justify-between gap-3">
-          <p id="ann-title" className="flex items-center gap-2 text-sm font-extrabold text-brand">
+          <p className="flex items-center gap-2 text-sm font-extrabold text-brand">
             <FuelIcon className="h-5 w-5 shrink-0" />
             وصل الآن
           </p>
           <button
             type="button"
-            onClick={() => close(one.id)}
+            onClick={dismiss}
             aria-label="إغلاق"
             className="-m-2 p-2 text-slate-400"
           >
             <XIcon className="h-4 w-4" />
           </button>
         </div>
-
-        <p className="mt-3 text-lg font-extrabold leading-relaxed text-slate-800">
+      )}
+    >
+      {(dismiss) => (
+        <>
+        <p className="text-lg font-extrabold leading-relaxed text-slate-800">
           {one.product ? PRODUCT_LABELS[one.product] : 'وقود'}
         </p>
         <p className="mt-1 text-sm font-bold text-slate-700">{one.station_name}</p>
@@ -116,11 +117,12 @@ export function AvailabilityPopup({
           <a href={one.station_id ? `/station/${one.station_id}` : '/'} className="btn-primary">
             {one.station_id ? 'افتح المحطة' : 'افتح المنصّة'}
           </a>
-          <button type="button" onClick={() => close(one.id)} className="btn-ghost">
+          <button type="button" onClick={dismiss} className="btn-ghost">
             إغلاق
           </button>
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </Sheet>
   );
 }

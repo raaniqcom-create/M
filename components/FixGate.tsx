@@ -1,10 +1,10 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
+import { SkelPanel } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { loadConfig, OFF, type FixConfig } from '@/lib/fix';
 import { AdminOnly } from './AdminOnly';
-import { SpinnerIcon } from './icons';
 
 /** بوّابةُ «الصيانة التقنية».
  *
@@ -73,9 +73,7 @@ export function FixGate({
   // انتظارٍ صريح.
   if (!cfg || admin === null) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <SpinnerIcon className="h-7 w-7 text-brand" />
-      </div>
+      <SkelPanel />
     );
   }
 

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Sheet } from './Sheet';
 import { iqd } from '@/lib/wash';
 import { WashUIIcon as Icon } from './WashUIIcon';
 
@@ -69,12 +70,6 @@ export function WashFilterSheet({
 }) {
   // مسوّدةٌ تُثبَّت بـ«تطبيق» — فالإغلاقُ بالخلفية لا يغيّر شيئاً.
   const [d, setD] = useState(value);
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = dialog.current;
-    if (open && el && !el.open) el.showModal();
-    if (!open && el?.open) el.close();
-  }, [open]);
   useEffect(() => {
     if (open) setD(value);
   }, [open, value]);
@@ -82,7 +77,9 @@ export function WashFilterSheet({
   const toggleKind = (k: string) => set('kinds', d.kinds.includes(k) ? d.kinds.filter((x) => x !== k) : [...d.kinds, k]);
 
   return (
-    <dialog className="wash-filter-dialog" dir="rtl" ref={dialog} onCancel={onClose} onClose={onClose} aria-labelledby="filter-title" onClick={e=>{if(e.target===e.currentTarget)onClose()}}><div className="wash-filter-inner"><div className="wash-filter-head"><h2 id="filter-title">على ذوقك واحتياجك</h2><button type="button" aria-label="إغلاق الفلاتر" onClick={onClose}><Icon name="close"/></button></div><p className="wash-filter-hint">حدد ما يناسبك، ونرتّب لك الخيارات.</p>
+    <Sheet open={open} onClose={onClose} title="على ذوقك واحتياجك" className="wash-filter-sheet" header={<></>}>
+      {(close) => (
+    <div className="wash-filter-dialog" dir="rtl"><div className="wash-filter-inner"><div className="wash-filter-head"><h2>على ذوقك واحتياجك</h2><button type="button" aria-label="إغلاق الفلاتر" onClick={close}><Icon name="close"/></button></div><p className="wash-filter-hint">حدد ما يناسبك، ونرتّب لك الخيارات.</p>
       <div className="mt-1">
         <p className="label">المدينة — الأنبار، العراق</p>
         <select value={d.city} onChange={(e) => set('city', e.target.value)} aria-label="المدينة" className="field">
@@ -146,7 +143,7 @@ export function WashFilterSheet({
           type="button"
           onClick={() => {
             onApply(d);
-            onClose();
+            close();
           }}
           className="btn-primary flex-1"
         >
@@ -157,13 +154,15 @@ export function WashFilterSheet({
           onClick={() => {
             setD(EMPTY_FILTERS);
             onApply(EMPTY_FILTERS);
-            onClose();
+            close();
           }}
           className="btn-ghost px-5"
         >
           مسح الكل
         </button>
       </div>
-    </div></dialog>
+    </div></div>
+      )}
+    </Sheet>
   );
 }

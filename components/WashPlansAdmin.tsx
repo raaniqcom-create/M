@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { iqd, type WashFeatures, type WashPlan } from '@/lib/wash';
 import { SpinnerIcon } from './icons';
@@ -101,9 +102,7 @@ export function WashPlansAdmin() {
 
   if (!data) {
     return (
-      <div className="flex justify-center p-6">
-        <SpinnerIcon className="h-5 w-5 text-brand" />
-      </div>
+      <SkelRows />
     );
   }
 

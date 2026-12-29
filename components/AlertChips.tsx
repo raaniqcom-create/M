@@ -1,6 +1,7 @@
 'use client';
 
 import { CITY_NAMES } from '@/lib/cities';
+import { haptic } from '@/lib/haptics';
 import { PRODUCT_LABELS, PRODUCT_ORDER } from '@/lib/products';
 import type { FuelProduct } from '@/types/database';
 
@@ -44,7 +45,10 @@ export function AlertChips({
             key={c}
             type="button"
             aria-pressed={cities.includes(c)}
-            onClick={() => onCities(toggle(cities, c))}
+            onClick={() => {
+              haptic('light');
+              onCities(toggle(cities, c));
+            }}
             className={chip(cities.includes(c))}
           >
             {c}
@@ -61,7 +65,10 @@ export function AlertChips({
             key={p}
             type="button"
             aria-pressed={products.includes(p)}
-            onClick={() => onProducts(toggle(products, p))}
+            onClick={() => {
+              haptic('light');
+              onProducts(toggle(products, p));
+            }}
             className={chip(products.includes(p))}
           >
             {PRODUCT_LABELS[p]}

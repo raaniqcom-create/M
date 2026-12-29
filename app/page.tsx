@@ -1,6 +1,8 @@
 'use client';
 
 import { StaleBanner } from '@/components/StaleBanner';
+import { haptic } from '@/lib/haptics';
+import { SkelMap, SkelPanel, SkelStations, SkelStories } from '@/components/Skeleton';
 import { StoryStrip } from '@/components/StoryStrip';
 import { PlateTurnStrip } from '@/components/PlateTurnStrip';
 import { SectionIcons } from '@/components/SectionIcons';
@@ -52,7 +54,6 @@ import {
   MapPinIcon,
   SearchIcon,
   ShieldIcon,
-  SpinnerIcon,
   StoreIcon,
 } from '@/components/icons';
 import type { FuelProduct, StationWithStatus } from '@/types/database';
@@ -69,9 +70,7 @@ const EMPTY_CITY_COUNTS: Map<string, number> = new Map();
 const StationMap = dynamic(() => import('@/components/StationMap'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[60vh] items-center justify-center rounded-2xl bg-brand-50">
-      <SpinnerIcon className="h-6 w-6 text-brand" />
-    </div>
+    <SkelMap className="h-[60vh]" />
   ),
 });
 
@@ -165,7 +164,9 @@ export default function HomePage() {
   const [followNote, setFollowNote] = useState<string | null>(null);
 
   async function onStar(id: string) {
+    haptic('light');
     const r = await toggleFollow(id);
+    if (r !== 'ok' && r !== 'off') haptic('error');
     setFollowNote(
       r === 'ok' || r === 'off'
         ? null
@@ -673,9 +674,7 @@ export default function HomePage() {
   // (لا دورَ) ترى القائمةَ بعد الحسم كما كانت.
   if (holding && (!ready || (signedIn && homeFor(role, branch)))) {
     return (
-      <main className="flex min-h-dvh items-center justify-center">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </main>
+      <SkelPanel />
     );
   }
 
@@ -792,6 +791,7 @@ export default function HomePage() {
             اعتمدها صاحبُ المنصّة ١٢ أيلول ٢٠٢٦ بعد معاينةٍ للإدارة وحدَها. */}
         {/* فتحةُ مؤشّر السحب — تحت الرأس الأخضر وفوق الحالات، كإنستغرام. */}
         <div id="pull-refresh-slot" aria-hidden="true" />
+        {!stations && !failed && view === 'list' && <SkelStories />}
         {stations && view === 'list' && (
           <StoryStrip stations={stations} choice={choice} announced={announcements ?? []} />
         )}
@@ -839,9 +839,7 @@ export default function HomePage() {
           )}
 
           {!failed && visible === null && (
-            <div className="flex justify-center py-10">
-              <SpinnerIcon className="h-6 w-6 text-brand" />
-            </div>
+            <SkelStations />
           )}
 
           {visible && view === 'map' && (

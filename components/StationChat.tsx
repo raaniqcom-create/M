@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RetryButton, SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { callFn } from '@/lib/fn';
 import { randomId } from '@/lib/uid';
@@ -172,15 +173,16 @@ export function StationChat({
       </div>
 
       {rows === null && !failed && (
-        <div className="flex justify-center py-8">
-          <SpinnerIcon className="h-5 w-5 text-brand" />
-        </div>
+        <SkelRows n={3} boxed className="mt-3" />
       )}
 
       {failed && (
         <p role="alert" className="mt-3 rounded-lg bg-red-50 p-2.5 text-xs text-traffic-red">
           {failed}
         </p>
+      )}
+      {failed && rows === null && (
+        <RetryButton onClick={() => void load()} />
       )}
 
       {rows?.length === 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { ROAD_STATIONS } from '@/lib/roadStations';
+import { SkelCards } from './Skeleton';
 import { isAnbarCity } from '@/lib/scheduleRoute';
 import { num } from '@/lib/num';
 import { useCallback, useEffect, useState } from 'react';
@@ -8,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { isFresh, isOpenNow } from '@/lib/hours';
 import { whatsappLink } from '@/lib/phone';
 import { PRODUCT_LABELS } from '@/lib/products';
-import { SpinnerIcon, WhatsappIcon } from './icons';
+import { WhatsappIcon } from './icons';
 import { KIND_LABELS, KIND_STYLES } from '@/lib/stationMeta';
 import type { FuelProduct, Station } from '@/types/database';
 
@@ -224,9 +225,7 @@ export function AdminStats() {
 
   if (!rows || !devices || !listeners) {
     return (
-      <div className="card flex justify-center p-8">
-        <SpinnerIcon className="h-5 w-5 text-brand" />
-      </div>
+      <SkelCards n={4} lines={3} />
     );
   }
 

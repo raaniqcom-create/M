@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { RetryButton, SkelCards, SkelListPage } from '@/components/Skeleton';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { BranchBoard } from '@/components/BranchBoard';
 import { BranchStats } from '@/components/BranchStats';
 import { ScheduleBoard } from '@/components/ScheduleBoard';
-import { SpinnerIcon } from '@/components/icons';
 import {
   boardDate,
   resolveBoardDay,
@@ -95,14 +95,13 @@ function BranchSchedule() {
     return (
       <section className="card p-5 text-center">
         <p className="text-xs font-bold text-slate-600">تعذّر تحميل الجدول. أعد فتح الصفحة.</p>
+<RetryButton />
       </section>
     );
   }
   if (!groups) {
     return (
-      <div className="flex justify-center py-16">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </div>
+      <SkelCards n={4} lines={3} />
     );
   }
   return <ScheduleBoard groups={groups} day={day} off={off} />;
@@ -134,9 +133,7 @@ export default function BranchPage() {
 
   if (state === 'checking') {
     return (
-      <main className="flex min-h-[60vh] items-center justify-center">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </main>
+      <SkelListPage />
     );
   }
 

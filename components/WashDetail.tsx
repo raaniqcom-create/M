@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { RetryButton, SkelPhotoPage } from './Skeleton';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { num } from '@/lib/num';
@@ -163,14 +164,13 @@ export function WashDetail({ id: fromPath }: { id?: string } = {}) {
     return (
       <main className="mx-auto max-w-md px-4 py-10 text-center text-sm text-slate-500" role="alert">
         تعذّر التحميل — تحقّق من الاتصال وأعد المحاولة.
+<RetryButton />
       </main>
     );
   }
   if (wash === undefined) {
     return (
-      <main className="flex justify-center py-16">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </main>
+      <SkelPhotoPage />
     );
   }
   if (wash === null) {

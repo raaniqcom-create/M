@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { haptic } from '@/lib/haptics';
+import { SkelListPage, SkelStats } from './Skeleton';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { baghdadMinutesNow } from '@/lib/hours';
@@ -220,6 +222,7 @@ export function WashBookFlow() {
     if (error) {
       // سبقَنا غيرُنا إلى المقاعد — تُجلب المواعيدُ من جديد كي لا يبقى الموعدُ الممتلئُ معروضاً.
       if (error.message.includes('المتاح في هذا الموعد')) setReload((n) => n + 1);
+      haptic('error');
       return setErr(error.message);
     }
     const g = data as BookedGroup | null;
@@ -241,6 +244,7 @@ export function WashBookFlow() {
         vehicle: c.vehicle,
       });
     pokeWashTick();
+    haptic('success');
     setDone({ ...g, phone });
     window.scrollTo(0, 0);
   }
@@ -254,9 +258,7 @@ export function WashBookFlow() {
   }
   if (wash === undefined) {
     return (
-      <main className="flex justify-center py-16">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </main>
+      <SkelListPage />
     );
   }
   if (wash === null) {
@@ -482,9 +484,7 @@ export function WashBookFlow() {
       <section className="card mt-4 p-4">
         <h2 className="text-sm font-extrabold text-slate-800">الوقت</h2>
         {free === null ? (
-          <div className="flex justify-center py-4">
-            <SpinnerIcon className="h-5 w-5 text-brand" />
-          </div>
+          <SkelStats n={9} />
         ) : slotsErr ? (
           <p className="mt-2 text-[12px] font-bold text-amber-800">تعذّر جلب المواعيد — أعد المحاولة.</p>
         ) : !anyFree ? (

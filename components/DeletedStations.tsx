@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { confirmDanger } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
 import { ageLabel } from '@/lib/hours';
 import { SpinnerIcon } from './icons';
@@ -49,7 +50,7 @@ export function DeletedStations() {
 
 ولا حسابَ لرقمها ${g.phone} بعد، فتعود باسمك حتى يسجّل صاحبها — وحين يُسجّل اكتب رقمه في صفحة المحطة لتعود إليه.`
       : `استرجاع «${g.name}»؟ تعود ببياناتها ومنتجاتها ومعرّفها القديم — إلى حساب رقمها ${g.phone} مباشرة.`;
-    if (!confirm(ask)) return;
+    if (!confirmDanger(ask)) return;
     setBusy(g.id);
     const { error } = await supabase.rpc('restore_station', { p_id: g.id });
     setBusy(null);

@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { RetryButton, SkelCards } from './Skeleton';
 import { loadStations } from '@/lib/stations';
 import { formatTime, isFresh, isOpenNow } from '@/lib/hours';
 import { agoLabel } from '@/lib/freshness';
 import { PRODUCT_LABELS, PRODUCT_ORDER, TRAFFIC_COLORS, TRAFFIC_LABELS, activeTrafficLevel, isOffered, isStaleOffer } from '@/lib/products';
 import { CITY_NAMES } from '@/lib/cities';
-import { SpinnerIcon } from './icons';
 import type { StationWithStatus } from '@/types/database';
 
 /** جدولٌ يُلتقط بصورة ويُنشر حيث يسأل الناس «أين يتوفر البانزين؟».
@@ -95,15 +95,14 @@ export function AvailabilityBoard() {
     return (
       <section className="card p-5">
         <p className="text-xs text-traffic-red">تعذّر تحميل المحطات. أعد فتح الصفحة.</p>
+<RetryButton />
       </section>
     );
   }
 
   if (!stations) {
     return (
-      <section className="card flex justify-center p-8">
-        <SpinnerIcon className="h-5 w-5 text-brand" />
-      </section>
+      <SkelCards />
     );
   }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelCards, SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { callFn } from '@/lib/fn';
 import { ageLabel } from '@/lib/hours';
@@ -129,9 +130,7 @@ export function SubscribersPanel({ onRead }: { onRead?: () => void }) {
 
       {err && <p className="card p-4 text-center text-xs text-red-700">{err}</p>}
       {rows === null ? (
-        <div className="flex justify-center py-6">
-          <SpinnerIcon className="h-6 w-6 text-brand" />
-        </div>
+        <SkelCards lines={1} />
       ) : shown.length === 0 ? (
         !err && <p className="card p-4 text-center text-xs text-slate-400">لا مشتركين في هذا النطاق.</p>
       ) : (
@@ -252,9 +251,7 @@ function Thread({ sub, onBack }: { sub: Sub; onBack: () => void }) {
 
       <div className="card space-y-2 p-3">
         {msgs === null ? (
-          <div className="flex justify-center py-4">
-            <SpinnerIcon className="h-5 w-5 text-brand" />
-          </div>
+          <SkelRows n={3} />
         ) : msgs.length === 0 ? (
           <p className="py-2 text-center text-xs text-slate-400">لا رسائل بعد.</p>
         ) : (

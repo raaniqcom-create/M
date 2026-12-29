@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { haptic } from '@/lib/haptics';
 import { BellIcon, BellRingIcon, CheckIcon } from '@/components/icons';
 import { readPrefs, savePrefs, type AlertLevel as Level } from '@/lib/alerts';
 import { useSession } from '@/lib/useSession';
@@ -42,10 +43,12 @@ export function AlertLevel() {
     setFailed(false);
     const before = level;
     setLevel(next);
+    haptic('light');
     const ok = await savePrefs({ ...readPrefs(), level: next });
     setBusy(false);
     if (!ok) {
       setLevel(before);
+      haptic('error');
       setFailed(true);
     }
   }

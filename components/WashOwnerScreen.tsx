@@ -1,6 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { confirmDanger, haptic } from '@/lib/haptics';
+import { settle } from '@/lib/optimistic';
+import { SkelPanel, SkelRows } from './Skeleton';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { forgetLogin } from '@/lib/biometric';
@@ -306,6 +309,25 @@ export function WashOwnerScreen() {
     return true;
   }
 
+  /** مفتاحٌ يُقلب على الشاشة فوراً ويعود إن لم يُكتب. */
+  async function flip(key: 'temp_closed' | 'phone_hidden') {
+    if (!wash) return;
+    const show = (v: boolean) => setWash((w) => (w ? { ...w, [key]: v } : w));
+    const next = !wash[key];
+    setErr(null);
+    show(next);
+    haptic('light');
+    const { ok, value } = await settle(`wash:${wash.id}:${key}`, next, !next, async (v) => {
+      const { error } = await supabase.from('car_washes').update({ [key]: v }).eq('id', wash.id);
+      return !error;
+    });
+    show(value);
+    if (!ok) {
+      haptic('error');
+      setErr('تعذّر الحفظ. حاول مجدداً.');
+    }
+  }
+
   async function setStatus(id: string, status: BookingStatus) {
     if (!wash) return;
     setActing(id);
@@ -319,9 +341,7 @@ export function WashOwnerScreen() {
 
   if (auth === 'checking' || (auth === 'ok' && wash === undefined)) {
     return (
-      <main className="flex min-h-dvh items-center justify-center">
-        <SpinnerIcon className="h-7 w-7 text-brand" />
-      </main>
+      <SkelPanel />
     );
   }
 
@@ -399,14 +419,14 @@ export function WashOwnerScreen() {
             label: wash.temp_closed ? 'مغلقة مؤقّتاً' : 'إغلاق مؤقّت',
             icon: XIcon,
             tone: wash.temp_closed ? 'red' : undefined,
-            onClick: () => void patchWash({ temp_closed: !wash.temp_closed }),
+            onClick: () => void flip('temp_closed'),
           },
           {
             key: 'phone',
             label: wash.phone_hidden ? 'رقمي مخفيّ' : 'إخفاء رقمي',
             icon: EyeOffIcon,
             active: wash.phone_hidden,
-            onClick: () => void patchWash({ phone_hidden: !wash.phone_hidden }),
+            onClick: () => void flip('phone_hidden'),
           },
         ] as IconGridItem[])
       : []),
@@ -769,7 +789,7 @@ function ServicesEditor({ washId, rows, onChange }: { washId: string; rows: Wash
   }
 
   async function remove(s: WashService) {
-    if (!confirm(`حذف «${s.name}»؟`)) return;
+    if (!confirmDanger(`حذف «${s.name}»؟`)) return;
     const { error } = await supabase.from('wash_services').delete().eq('id', s.id);
     if (error) return setErr('تعذّر الحذف.');
     if (editing?.id === s.id) reset();
@@ -874,7 +894,15 @@ function ServicesEditor({ washId, rows, onChange }: { washId: string; rows: Wash
 }
 
 /* ── العروض ──────────────────────────────────────────────────────────────── */
-function OffersEditor({ washId, rows, services, enabled, onChange }: { washId: string; rows: WashOffer[]; services: WashService[]; enabled: boolean; onChange: () => void }) {
+function OffersEditor({ washId, rows: saved, services, enabled, onChange }: { washId: string; rows: WashOffer[]; services: WashService[]; enabled: boolean; onChange: () => void }) {
+  /** ما قُلب ولم يعد من القاعدة بعد — يُنزع حين تقول القاعدةُ مثلَه. */
+  const [flips, setFlips] = useState<Record<string, boolean>>({});
+  const rows = saved.map((o) => (o.id in flips ? { ...o, active: flips[o.id] } : o));
+  useEffect(() => {
+    setFlips((f) =>
+      Object.fromEntries(Object.entries(f).filter(([id, on]) => saved.find((o) => o.id === id)?.active !== on))
+    );
+  }, [saved]);
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [endsAt, setEndsAt] = useState('');
@@ -930,13 +958,22 @@ function OffersEditor({ washId, rows, services, enabled, onChange }: { washId: s
   }
 
   async function toggle(o: WashOffer) {
-    const { error } = await supabase.from('wash_offers').update({ active: !o.active }).eq('id', o.id);
-    if (error) return setErr('تعذّر الحفظ.');
+    setFlips((f) => ({ ...f, [o.id]: !o.active }));
+    haptic('light');
+    const { ok } = await settle(`wash-offer:${o.id}`, !o.active, saved.find((x) => x.id === o.id)!.active, async (active) => {
+      const { error } = await supabase.from('wash_offers').update({ active }).eq('id', o.id);
+      return !error;
+    });
+    if (!ok) {
+      setFlips(({ [o.id]: _, ...f }) => f);
+      haptic('error');
+      return setErr('تعذّر الحفظ.');
+    }
     onChange();
   }
 
   async function remove(o: WashOffer) {
-    if (!confirm(`حذف «${o.title}»؟`)) return;
+    if (!confirmDanger(`حذف «${o.title}»؟`)) return;
     const { error } = await supabase.from('wash_offers').delete().eq('id', o.id);
     if (error) return setErr('تعذّر الحذف.');
     onChange();
@@ -1355,10 +1392,21 @@ function ReviewsList({ washId }: { washId: string }) {
     void load();
   }, [load]);
   async function toggle(r: WashReview) {
-    await supabase.from('wash_reviews').update({ hidden: !r.hidden }).eq('booking_id', r.booking_id!);
-    void load();
+    const show = (hidden: boolean) =>
+      setRows((rs) => rs?.map((x) => (x.booking_id === r.booking_id ? { ...x, hidden } : x)) ?? rs);
+    show(!r.hidden);
+    haptic('light');
+    const { ok, value } = await settle(`wash-review:${r.booking_id}`, !r.hidden, !!r.hidden, async (hidden) => {
+      const { error } = await supabase.from('wash_reviews').update({ hidden }).eq('booking_id', r.booking_id!);
+      return !error;
+    });
+    show(value);
+    if (!ok) {
+      haptic('error');
+      alert('تعذّر الحفظ. حاول مجدداً.');
+    }
   }
-  if (!rows) return <SpinnerIcon className="mx-auto h-5 w-5 text-brand" />;
+  if (!rows) return <SkelRows n={3} boxed />;
   if (rows.length === 0) return <p className="text-sm text-slate-400">لا تقييمات بعد — تصل بعد كلّ خدمةٍ مكتملة.</p>;
   return (
     <ul className="space-y-2">

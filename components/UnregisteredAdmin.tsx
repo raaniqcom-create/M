@@ -1,10 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { confirmDanger } from '@/lib/haptics';
+import { SkelCards } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { agoLabel } from '@/lib/freshness';
 import { PRODUCT_LABELS } from '@/lib/products';
-import { CheckIcon, SpinnerIcon, XIcon } from './icons';
+import { CheckIcon, XIcon } from './icons';
 import type { FuelProduct } from '@/types/database';
 
 interface Row {
@@ -81,7 +83,7 @@ export function UnregisteredAdmin() {
    *  «نفد» يكتب قراراً عمرُه ثلاثون دقيقة ثم يعود الحكم للتصويت. وهذا صوابٌ
    *  لادّعاءٍ إيجابي، وخطأٌ لإلغاء: من ضغط أراد أن يذهب الخبر. */
   async function retire(id: string, name: string) {
-    if (!confirm(`إلغاء خبر «${name}» نهائياً؟
+    if (!confirmDanger(`إلغاء خبر «${name}» نهائياً؟
 
 لن يعود بتصويتٍ ولا بمرور وقت.`)) return;
     setBusy(id);
@@ -103,9 +105,7 @@ export function UnregisteredAdmin() {
 
   if (!rows) {
     return (
-      <section className="card flex justify-center p-8">
-        <SpinnerIcon className="h-5 w-5 text-brand" />
-      </section>
+      <SkelCards />
     );
   }
 

@@ -72,3 +72,7 @@
 .wash-reach small{font-size:16px;font-weight:800;color:#a7f3c4;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);padding:4px 10px;border-radius:999px}
 .wash-hero-promo .wash-hero-copy p{font-size:14px;color:#e5f7ea}
 @media(max-width:700px){.wash-reach span{font-size:36px}.wash-reach small{font-size:13px}.wash-hero-promo .wash-hero-copy p{font-size:12px}}
+
+/* الفلاترُ داخل الورقة المشتركة: الحاويةُ والحوافُّ لها، وما هنا ألوانُ القسم وخطوطُه. */
+.wash-filter-sheet .wash-filter-dialog{width:100%;max-width:none;max-height:none;margin:0;border-radius:0}
+.wash-filter-sheet .wash-filter-inner{padding:0}

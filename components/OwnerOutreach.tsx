@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelCards } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { callFn } from '@/lib/fn';
 import { plural } from '@/lib/freshness';
@@ -85,9 +86,7 @@ export function OwnerOutreach() {
   if (err) return <p className="card p-4 text-xs text-red-700">{err}</p>;
   if (!rows)
     return (
-      <div className="flex justify-center py-8">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </div>
+      <SkelCards />
     );
 
   const unlinked = rows.filter((r) => !isLinked(r));

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SkelListPage, SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { ANBAR_CITIES } from '@/lib/cities';
 import {
@@ -82,7 +83,7 @@ export function FixOps() {
   }, [rows, filter, city]);
 
   if (rows === null) {
-    return <div className="flex min-h-[60vh] items-center justify-center"><SpinnerIcon className="h-7 w-7 text-brand" /></div>;
+    return <SkelListPage />;
   }
 
   const TABS = [
@@ -327,7 +328,7 @@ function AssignSheet({
   return (
     <Sheet open onClose={() => !busy && onClose()} title="أسنِد الطلب" hint={row.human_ref}>
       {cands === null ? (
-        <div className="flex justify-center py-6"><SpinnerIcon className="h-6 w-6 text-brand" /></div>
+        <SkelRows />
       ) : cands.length ? (
         <ul className="space-y-2">
           {cands.map((c) => (
@@ -404,7 +405,7 @@ function Cities({ onError }: { onError: (s: string | null) => void }) {
     setOpen(list);
   }
 
-  if (!open) return <div className="flex justify-center py-6"><SpinnerIcon className="h-6 w-6 text-brand" /></div>;
+  if (!open) return <SkelRows />;
 
   return (
     <section className="card p-4">
@@ -587,7 +588,7 @@ function Flags({ onError }: { onError: (s: string | null) => void }) {
     load();
   }
 
-  if (!vals) return <div className="flex justify-center py-6"><SpinnerIcon className="h-6 w-6 text-brand" /></div>;
+  if (!vals) return <SkelRows />;
 
   return (
     <section className="card p-4">

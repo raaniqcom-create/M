@@ -1,6 +1,7 @@
 'use client';
 
 import { num } from '@/lib/num';
+import { SkelCards, SkelRows } from './Skeleton';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { callFn } from '@/lib/fn';
@@ -216,9 +217,7 @@ export function AdminHealth() {
 
   if (!rows) {
     return (
-      <div className="card flex justify-center p-8">
-        <SpinnerIcon className="h-5 w-5 text-brand" />
-      </div>
+      <SkelCards />
     );
   }
 
@@ -281,8 +280,8 @@ export function AdminHealth() {
             </li>
           ))}
           {!report && !error && (
-            <li className="flex justify-center py-4">
-              <SpinnerIcon className="h-5 w-5 text-brand" />
+            <li>
+              <SkelRows n={5} />
             </li>
           )}
         </ul>

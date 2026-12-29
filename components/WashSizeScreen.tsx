@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { RetryButton, SkelListPage } from './Skeleton';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useWashConfig } from '@/lib/washConfig';
@@ -20,7 +21,7 @@ import {
   type WashService,
 } from '@/lib/wash';
 import { VehicleImage } from './VehicleArtwork';
-import { CheckIcon, SpinnerIcon } from './icons';
+import { CheckIcon } from './icons';
 
 /** ما يلزم لحساب «يبدأ من» — الاسمُ لا يُعرض هنا. */
 type PriceRow = Pick<WashService, 'id' | 'name' | 'price' | 'prices' | 'active'>;
@@ -92,13 +93,12 @@ export function WashSizeScreen() {
     return (
       <main className="mx-auto max-w-md px-4 py-10 text-center text-sm text-slate-500" role="alert">
         تعذّر التحميل — تحقّق من الاتصال وأعد المحاولة.
+<RetryButton />
       </main>
     );
   if (services === null)
     return (
-      <main className="flex justify-center py-16">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </main>
+      <SkelListPage />
     );
 
   /** «يبدأ من»: أرخصُ خدمةٍ بسعر هذا الحجم — لا شيءَ إن لم تُضَف خدماتٌ بعد.

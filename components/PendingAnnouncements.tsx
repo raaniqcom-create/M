@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelCards } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_LABELS } from '@/lib/products';
-import { SpinnerIcon, XIcon } from './icons';
+import { XIcon } from './icons';
 import type { FuelProduct } from '@/types/database';
 
 interface Pending {
@@ -68,9 +69,7 @@ export function PendingAnnouncements() {
 
   if (!rows) {
     return (
-      <section className="card flex justify-center p-8">
-        <SpinnerIcon className="h-5 w-5 text-brand" />
-      </section>
+      <SkelCards />
     );
   }
 

@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { RetryButton, SkelCards } from './Skeleton';
 import { PlateTurn } from './PlateTurn';
 import { useAlertChoice } from '@/lib/alerts';
-import { SpinnerIcon } from './icons';
 import { SiteFooter } from './SiteFooter';
 import { loadCachedStations, loadStations } from '@/lib/stations';
 import { useRation } from '@/lib/useRation';
@@ -38,9 +38,7 @@ export function DoriScreen() {
   // إعلانُ انتهاء القرار قبل قراءة المفتاح كذبٌ في نصف ثانية.
   if (ration === null) {
     return (
-      <div className="flex justify-center py-10">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </div>
+      <SkelCards n={1} lines={5} />
     );
   }
 
@@ -57,13 +55,14 @@ export function DoriScreen() {
 
   if (!stations) {
     return (
-      <div className="flex justify-center py-10">
-        {err ? (
-          <p className="text-sm text-slate-500">تعذّر جلبُ المحطات — تحقّق من اتصالك.</p>
-        ) : (
-          <SpinnerIcon className="h-6 w-6 text-brand" />
-        )}
+      err ? (
+      <div className="py-10 text-center">
+        <p className="text-sm text-slate-500">تعذّر جلبُ المحطات — تحقّق من اتصالك.</p>
+        <RetryButton />
       </div>
+    ) : (
+      <SkelCards n={1} lines={5} />
+    )
     );
   }
 

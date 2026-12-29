@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { settle } from './optimistic';
 import { supabase } from './supabase';
 import { getPushSubscription } from './push';
 import type { FuelProduct } from '@/types/database';
@@ -314,6 +315,38 @@ export async function unfollowStation(stationId: string): Promise<boolean> {
   return true;
 }
 
+/** ما ضُغط ولم يُكتب بعد — تقرؤه البطاقةُ وصفحةُ المحطة معاً، فلا تختلفان. */
+const wanted = new Map<string, boolean>();
+
+/** أيتابعها الآن على الشاشة؟ — الضغطةُ أوّلاً، ثمّ ما كُتب. */
+export function followShown(stationId: string): boolean {
+  return wanted.get(stationId) ?? isFollowing(stationId);
+}
+
+/** يقلب النجمةَ فوراً ويكتب خلفها، ويعيدها إن لم تُكتب. */
+export async function setFollow(stationId: string, on: boolean): Promise<SaveResult | 'off'> {
+  let why: SaveResult = 'failed';
+  wanted.set(stationId, on);
+  announceChange();
+  const { ok, value } = await settle(
+    `follow:${stationId}`,
+    on,
+    isFollowing(stationId),
+    async (next) => {
+      if (!next) {
+        why = 'failed';
+        return unfollowStation(stationId);
+      }
+      why = await followStation(stationId);
+      return why === 'ok';
+    }
+  );
+  wanted.delete(stationId);
+  announceChange();
+  if (!ok) return why;
+  return value ? 'ok' : 'off';
+}
+
 /** Every station this device follows, read from the same mirrors isFollowing
  *  uses. There is no server list to ask — `alerts` grants no SELECT. */
 export function followedIds(): string[] {
@@ -342,7 +375,8 @@ export function useFollowedStations() {
   const [ids, setIds] = useState<string[]>([]);
 
   useEffect(() => {
-    const sync = () => setIds(followedIds());
+    const sync = () =>
+      setIds([...new Set([...followedIds(), ...wanted.keys()])].filter(followShown));
     sync();
     window.addEventListener(ALERTS_CHANGED, sync);
     return () => window.removeEventListener(ALERTS_CHANGED, sync);
@@ -351,13 +385,7 @@ export function useFollowedStations() {
   const isFollowed = useCallback((id: string) => ids.includes(id), [ids]);
 
   /** 'ok' when now following, 'off' when unfollowed, otherwise why it failed. */
-  const toggle = useCallback(async (id: string): Promise<SaveResult | 'off'> => {
-    if (followedIds().includes(id)) {
-      await unfollowStation(id);
-      return 'off';
-    }
-    return followStation(id);
-  }, []);
+  const toggle = useCallback((id: string) => setFollow(id, !followShown(id)), []);
 
   return { followed: ids, isFollowed, toggle };
 }

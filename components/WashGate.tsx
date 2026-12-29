@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SkelPanel } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { WASH } from '@/lib/wash';
 import { AdminOnly } from './AdminOnly';
-import { SpinnerIcon } from './icons';
 import { WashAdminBar } from './WashAdminBar';
 
 /** بوّابةُ «غسيل»: مفتوحٌ للجميع حين `WASH.active`، وقبله للإدارة وحدَها —
@@ -65,9 +65,7 @@ function OwnerOrAdmin({ children }: { children: React.ReactNode }) {
   // ولا يُعرض شيءٌ قبل أن يُعرف: وميضُ لوحةٍ ثمّ حارسٌ أسوأُ من انتظارٍ صريح.
   if (mine === 'checking') {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <SpinnerIcon className="h-7 w-7 text-brand" />
-      </div>
+      <SkelPanel />
     );
   }
   return mine === 'yes' ? <>{children}</> : <AdminOnly>{children}</AdminOnly>;

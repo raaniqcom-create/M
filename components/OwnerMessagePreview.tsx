@@ -1,9 +1,10 @@
 'use client';
 
 import { num } from '@/lib/num';
+import { SkelRows } from './Skeleton';
 import { useEffect, useState } from 'react';
 import { callFn } from '@/lib/fn';
-import { CheckIcon, SpinnerIcon } from './icons';
+import { CheckIcon } from './icons';
 
 interface Msg {
   when: string;
@@ -52,9 +53,7 @@ export function OwnerMessagePreview({ stationId, phone }: { stationId: string; p
       </p>
 
       {!data && !failed && (
-        <p className="mt-4 flex justify-center">
-          <SpinnerIcon className="h-5 w-5 text-brand" />
-        </p>
+        <SkelRows n={2} className="mt-3" />
       )}
 
       {failed && (

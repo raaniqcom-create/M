@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { confirmDanger } from '@/lib/haptics';
+import { SkelListPage } from './Skeleton';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { pokeWashTick } from '@/lib/washConfig';
@@ -162,7 +164,7 @@ export function WashBookingScreen() {
   async function cancel() {
     const left = b ? Date.parse(b.starts_at) - Date.now() : 0;
     const late = b ? left < b.cancel_free_min * 60_000 : false;
-    if (!confirm(late ? `الإلغاء الآن يُحسب متأخّراً (أقلّ من ${b?.cancel_free_min} دقيقة قبل الموعد). إلغاء الحجز؟` : 'إلغاء الحجز؟')) return;
+    if (!confirmDanger(late ? `الإلغاء الآن يُحسب متأخّراً (أقلّ من ${b?.cancel_free_min} دقيقة قبل الموعد). إلغاء الحجز؟` : 'إلغاء الحجز؟')) return;
     setBusy(true);
     const { data, error } = await supabase.rpc('cancel_wash_booking', { p_code: code, p_phone: phone });
     if (error || !data) {
@@ -176,7 +178,7 @@ export function WashBookingScreen() {
   /** إلغاءُ سيّارات الطلب كلِّها بنداءٍ واحد — الرموزُ الأخرى تتبع المفتاحَ لا الرمز.
    *  ‎group_codes بلا حالات، فلا عددَ في السؤال: القاعدةُ لا تُلغي إلّا ما زال نشطاً. */
   async function cancelGroup(group: string) {
-    if (!confirm('إلغاء كلّ سيّارات هذا الطلب؟')) return;
+    if (!confirmDanger('إلغاء كلّ سيّارات هذا الطلب؟')) return;
     setBusy(true);
     // ترجع عدداً؛ و0 (هاتفٌ لا يطابق أو موعدٌ فات) لا يرفع استثناءً — فلا نُعيد التحميل بصمت.
     const { data, error } = await supabase.rpc('cancel_wash_group', { p_group: group, p_phone: phone });
@@ -190,9 +192,7 @@ export function WashBookingScreen() {
 
   if (b === undefined) {
     return (
-      <main className="flex justify-center py-16">
-        <SpinnerIcon className="h-6 w-6 text-brand" />
-      </main>
+      <SkelListPage n={2} />
     );
   }
   if (b === null) {

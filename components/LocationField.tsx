@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { SkelMap } from './Skeleton';
 import dynamic from 'next/dynamic';
 import { PLATFORM_CITIES } from '@/lib/cities';
 import { knownFuelNear, metresToKnownFuel, SUSPICIOUS_M } from '@/lib/nearbyFuel';
@@ -10,9 +11,7 @@ import { CheckIcon, MapPinIcon, SpinnerIcon } from './icons';
 const MapPicker = dynamic(() => import('./MapPicker'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-64 items-center justify-center rounded-xl bg-brand-50">
-      <SpinnerIcon className="h-5 w-5 text-brand" />
-    </div>
+    <SkelMap className="h-64" />
   ),
 });
 

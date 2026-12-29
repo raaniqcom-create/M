@@ -1,6 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { confirmDanger, haptic } from '@/lib/haptics';
+import { settle } from '@/lib/optimistic';
+import { SkelPanel } from '@/components/Skeleton';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { metresToKnownFuel, normalizeName, SUSPICIOUS_M } from '@/lib/nearbyFuel';
@@ -21,7 +24,6 @@ import {
   PhoneIcon,
   PlusIcon,
   SlidersIcon,
-  SpinnerIcon,
   StarIcon,
   StoreIcon,
   UserIcon,
@@ -283,7 +285,7 @@ export default function AdminPage() {
   }
 
   async function removeDemoStations() {
-    if (!confirm(`حذف ${demoStations.length} محطة تجريبية نهائياً؟`)) return;
+    if (!confirmDanger(`حذف ${demoStations.length} محطة تجريبية نهائياً؟`)) return;
     const ids = demoStations.map((s) => s.id);
     setLive((prev) => prev.filter((s) => !ids.includes(s.id)));
     await supabase.from('stations').delete().in('id', ids);
@@ -336,8 +338,19 @@ export default function AdminPage() {
   }
 
   async function toggleAd(ad: Ad) {
-    setAds((prev) => prev.map((a) => (a.id === ad.id ? { ...a, active: !a.active } : a)));
-    await supabase.from('ads').update({ active: !ad.active }).eq('id', ad.id);
+    const show = (active: boolean) =>
+      setAds((prev) => prev.map((a) => (a.id === ad.id ? { ...a, active } : a)));
+    show(!ad.active);
+    haptic('light');
+    const { ok, value } = await settle(`ad:${ad.id}`, !ad.active, ad.active, async (active) => {
+      const { error } = await supabase.from('ads').update({ active }).eq('id', ad.id);
+      return !error;
+    });
+    show(value);
+    if (!ok) {
+      haptic('error');
+      alert('تعذّر الحفظ. تحقّق من الاتصال وأعد المحاولة.');
+    }
   }
 
   if (netErr) {
@@ -363,9 +376,7 @@ export default function AdminPage() {
 
   if (allowed === null) {
     return (
-      <main className="flex min-h-dvh items-center justify-center">
-        <SpinnerIcon className="h-6 w-6 text-slate-400" />
-      </main>
+      <SkelPanel />
     );
   }
 

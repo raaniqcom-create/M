@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SkelListPage } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { VEHICLE_CLASS, loadVehicles, maskPlate, vehicleLabel, type FixVehicle } from '@/lib/fix';
 import { FixAuth } from './FixAuth';
@@ -90,9 +91,7 @@ export function FixCars() {
 
   if (signedIn === null || cars === null) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <SpinnerIcon className="h-7 w-7 text-brand" />
-      </div>
+      <SkelListPage />
     );
   }
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { BellIcon, SpinnerIcon } from '@/components/icons';
+import { BellIcon } from '@/components/icons';
 
 /** لوحةُ «كفّ الإزعاج» — ما سيراه الناس، وما سيصلهم، والمفتاحُ الذي يقلبه.
  *
@@ -61,7 +61,7 @@ export function QuietModeAdmin() {
       <div className="mt-3 rounded-xl bg-slate-50 p-3">
         <p className="text-[11px] font-bold text-slate-400">الوضعُ الآن</p>
         {mode === null ? (
-          <SpinnerIcon className="mt-1 h-4 w-4 animate-spin text-brand" />
+          <span className="skel mt-1 h-4 w-32" />
         ) : (
           <p className="mt-0.5 text-sm font-extrabold text-slate-800">
             {quiet ? 'الضروريُّ فقط' : 'كلُّ شيءٍ يُرسَل (كما كان)'}

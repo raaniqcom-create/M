@@ -4,11 +4,11 @@ import { PermissionHelp } from './PermissionHelp';
 import { useEffect, useRef, useState } from 'react';
 import {
   ALERTS_CHANGED,
-  followStation,
-  isFollowing,
-  unfollowStation,
+  followShown,
+  setFollow,
 } from '@/lib/alerts';
-import { BellIcon, BellRingIcon, CheckIcon, SpinnerIcon } from './icons';
+import { BellIcon, BellRingIcon, CheckIcon } from './icons';
+import { haptic } from '@/lib/haptics';
 import { detectPlatform, storeUrl } from '@/lib/stores';
 
 /** "Tell me when THIS station has fuel" — the question people arrive at a
@@ -23,7 +23,6 @@ import { detectPlatform, storeUrl } from '@/lib/stores';
  *  find it has already left to look elsewhere, which is the whole failure. */
 export function FollowStation({ stationId, city }: { stationId: string; city: string }) {
   const [on, setOn] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unsupported, setUnsupported] = useState(false);
   const [denied, setDenied] = useState(false);
@@ -31,7 +30,7 @@ export function FollowStation({ stationId, city }: { stationId: string; city: st
   const [store, setStore] = useState<string | null>(null);
 
   useEffect(() => {
-    const sync = () => setOn(isFollowing(stationId));
+    const sync = () => setOn(followShown(stationId));
     sync();
     setStore(storeUrl(detectPlatform()));
     // «إيقاف التنبيهات» elsewhere clears the follows too, so this must not go
@@ -50,56 +49,45 @@ export function FollowStation({ stationId, city }: { stationId: string; city: st
   // والمستمع يُنادي عبر مرجع لا عبر الدالة مباشرةً: الدالة تُبنى من جديد مع
   // كل رسم، فربطها في الاعتماديات يعيد التركيب بلا نهاية، وحذفها منها يجمّد
   // إغلاقها على مدنٍ اختارها المشترك قبل أن يغيّرها.
-  const toggleRef = useRef(toggle);
-  toggleRef.current = toggle;
+  const saveRef = useRef(save);
+  saveRef.current = save;
   useEffect(() => {
     if (!waiting) return;
-    const back = () => document.visibilityState === 'visible' && void toggleRef.current();
+    // المتابعةُ صراحةً لا القلب: العودةُ من الإعدادات لا تُلغي ما نجح بينهما.
+    const back = () => document.visibilityState === 'visible' && void saveRef.current(true);
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
   }, [waiting]);
 
-  async function toggle() {
-    // العودة من الإعدادات تستدعي هذه، وتبديل النوافذ يقع مراراً —
-    // فمحاولةٌ جارية لا تُقاطَع بأخرى.
-    if (busy) return;
-    setBusy(true);
+  async function save(next: boolean) {
     setError(null);
     setUnsupported(false);
-    try {
-      if (on) {
-        if (!(await unfollowStation(stationId))) {
-          setError('تعذّر الإلغاء. تأكد من الاتصال وأعد المحاولة.');
-          return;
-        }
-        setOn(false);
-        return;
-      }
-
-      const result = await followStation(stationId);
-      if (result === 'ok') {
-        setDenied(false);
-        setWaiting(false);
-        setOn(true);
-        return;
-      }
-      setUnsupported(result === 'unsupported');
-      setDenied(result === 'denied');
-      setWaiting(result === 'denied' || result === 'pending');
-      setError(
-        result === 'denied'
-          ? 'الإشعارات موقوفة لهذا التطبيق على جهازك، فلا يصلك شيء حتى تُعاد.'
-          : result === 'unsupported'
-            ? 'هذا المتصفح لا يدعم الإشعارات — حمّل التطبيق لتصلك التنبيهات.'
-            : result === 'pending'
-              ? 'التسجيل لم يكتمل بعد. انتظر لحظة وأعد المحاولة.'
-              : 'تعذّر حفظ المتابعة. تأكد من الاتصال وأعد المحاولة.'
-      );
-    } catch {
-      setError('تعذّر حفظ المتابعة. تأكد من الاتصال وأعد المحاولة.');
-    } finally {
-      setBusy(false);
+    const result = await setFollow(stationId, next);
+    if (result === 'ok' || result === 'off') {
+      setDenied(false);
+      setWaiting(false);
+      return;
     }
+    haptic('error');
+    setUnsupported(result === 'unsupported');
+    setDenied(result === 'denied');
+    setWaiting(result === 'denied' || result === 'pending');
+    setError(
+      result === 'denied'
+        ? 'الإشعارات موقوفة لهذا التطبيق على جهازك، فلا يصلك شيء حتى تُعاد.'
+        : result === 'unsupported'
+          ? 'هذا المتصفح لا يدعم الإشعارات — حمّل التطبيق لتصلك التنبيهات.'
+          : result === 'pending'
+            ? 'التسجيل لم يكتمل بعد. انتظر لحظة وأعد المحاولة.'
+            : next
+              ? 'تعذّر حفظ المتابعة. تأكد من الاتصال وأعد المحاولة.'
+              : 'تعذّر الإلغاء. تأكد من الاتصال وأعد المحاولة.'
+    );
+  }
+
+  function tap() {
+    haptic('light');
+    void save(!on);
   }
 
   return (
@@ -115,23 +103,20 @@ export function FollowStation({ stationId, city }: { stationId: string; city: st
           </p>
           <button
             type="button"
-            onClick={toggle}
-            disabled={busy}
+            onClick={tap}
             className="mt-2 min-h-[44px] pt-2 text-xs font-bold text-slate-500 underline"
           >
-            {busy && <SpinnerIcon className="ml-1 inline h-3.5 w-3.5" />}
             إلغاء المتابعة
           </button>
         </div>
       ) : (
         <button
           type="button"
-          onClick={toggle}
-          disabled={busy}
+          onClick={tap}
           className="btn-primary w-full flex-col !items-start gap-0.5 py-3 text-right"
         >
           <span className="flex items-center gap-2 text-sm font-extrabold">
-            {busy ? <SpinnerIcon className="h-4 w-4" /> : <BellRingIcon className="h-4 w-4" />}
+            <BellRingIcon className="h-4 w-4" />
             تابع هذه المحطة
           </span>
           <span className="text-[11px] font-medium text-white/80">

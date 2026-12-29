@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SkelCards, SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { hoursLabel } from '@/lib/hours';
 import { num } from '@/lib/num';
@@ -374,9 +375,7 @@ export function WashAdmin() {
 
   if (!rows) {
     return (
-      <div className="card flex justify-center p-8">
-        <SpinnerIcon className="h-5 w-5 text-brand" />
-      </div>
+      <SkelCards n={4} lines={3} />
     );
   }
 
@@ -651,7 +650,7 @@ export function WashAdmin() {
                     </a>
                     <div className="rounded-xl bg-slate-50 p-2 text-[11px]">
                       {!list ? (
-                        <SpinnerIcon className="mx-auto h-4 w-4 text-brand" />
+                        <SkelRows n={2} />
                       ) : list.length === 0 ? (
                         <p className="text-center text-slate-400">لا حجوزاتَ بعد</p>
                       ) : (

@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { RetryButton, SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
-import { SpinnerIcon } from './icons';
 
 type Complaint = {
   id: string;
@@ -48,9 +48,12 @@ export function OwnerComplaints({ stationId }: { stationId: string }) {
       </p>
 
       {rows === null ? (
-        <SpinnerIcon className="mx-auto mt-4 h-5 w-5 text-slate-300" />
+        <SkelRows n={3} className="mt-2" />
       ) : err ? (
-        <p className="mt-3 text-xs font-bold text-traffic-red">تعذّر جلب الشكاوى — أعد المحاولة.</p>
+        <>
+          <p className="mt-3 text-xs font-bold text-traffic-red">تعذّر جلب الشكاوى — أعد المحاولة.</p>
+          <RetryButton />
+        </>
       ) : rows.length === 0 ? (
         <p className="mt-3 text-xs text-slate-400">لا شكاوى على محطتك.</p>
       ) : (

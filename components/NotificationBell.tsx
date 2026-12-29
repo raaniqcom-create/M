@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { readNotifications, type SentNotification } from '@/lib/alerts';
-import { BellIcon, SpinnerIcon, XIcon } from './icons';
+import { BellIcon, XIcon } from './icons';
+import { RetryButton, SkelRows } from './Skeleton';
+import { Sheet } from './Sheet';
 
 /** What we sent this phone, so it is findable after the fact.
  *
@@ -21,27 +23,16 @@ export function NotificationBell() {
   const [rows, setRows] = useState<SentNotification[] | null>(null);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
+  // ما قُرئ يبقى معروضاً ريثما يُقرأ الجديد؛ والهيكلُ للمرّة الأولى وحدَها.
+  function load() {
     setFailed(false);
-    setRows(null);
     readNotifications().then((r) => {
-      if (cancelled) return;
       if (r === null) setFailed(true);
       else setRows(r);
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
-
-  // Escape closes it, like every other dialog in the app.
+  }
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    if (open) load();
   }, [open]);
 
   const when = (iso: string) => {
@@ -69,38 +60,31 @@ export function NotificationBell() {
         <BellIcon className="h-5 w-5" />
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="الإشعارات">
-          <button
-            type="button"
-            aria-label="إغلاق"
-            onClick={() => setOpen(false)}
-            className="scrim-enter absolute inset-0 bg-black/40"
-          />
-          <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-2xl bg-white pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-lift">
-            <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white px-4 py-3">
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="الإشعارات المُرسَلة إليك"
+        header={(dismiss) => (
+            <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between border-b border-slate-100 bg-white px-4 pb-3">
               <p className="text-sm font-extrabold">الإشعارات المُرسَلة إليك</p>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={dismiss}
                 aria-label="إغلاق"
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
               >
                 <XIcon className="h-4 w-4" />
               </button>
             </div>
-
-            <div className="px-4 py-3">
-              {rows === null && !failed && (
-                <p className="flex justify-center py-8">
-                  <SpinnerIcon className="h-6 w-6 text-brand" />
-                </p>
-              )}
+        )}
+      >
+              {rows === null && !failed && <SkelRows n={4} boxed />}
 
               {failed && (
-                <p className="rounded-xl bg-red-50 p-3 text-xs leading-relaxed text-red-700">
+                <div className="rounded-xl bg-red-50 p-3 text-xs leading-relaxed text-red-700">
                   تعذّرت قراءة السجلّ. تأكد من الاتصال وأعد المحاولة.
-                </p>
+                  <RetryButton onClick={load} />
+                </div>
               )}
 
               {rows?.length === 0 && (
@@ -146,10 +130,7 @@ export function NotificationBell() {
                   ))}
                 </ul>
               )}
-            </div>
-          </div>
-        </div>
-      )}
+      </Sheet>
     </>
   );
 }

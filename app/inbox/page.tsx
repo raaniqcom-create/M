@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SkelCards } from '@/components/Skeleton';
 import Link from 'next/link';
 import {
   byDay,
@@ -11,7 +12,7 @@ import {
   timeLabel,
   type InboxItem,
 } from '@/lib/inbox';
-import { BellIcon, ChevronLeftIcon, SpinnerIcon } from '@/components/icons';
+import { BellIcon, ChevronLeftIcon } from '@/components/icons';
 
 /** صندوقُ الإشعارات — ما أُرسل، بالتتابع، للأيّام الماضية.
  *
@@ -79,9 +80,7 @@ export default function InboxPage() {
       )}
 
       {!failed && items === null && (
-        <div className="mt-10 flex justify-center">
-          <SpinnerIcon className="h-6 w-6 animate-spin text-brand" />
-        </div>
+        <SkelCards n={5} className="mt-6 space-y-2" />
       )}
 
       {!failed && items !== null && items.length === 0 && (

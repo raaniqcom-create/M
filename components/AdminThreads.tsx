@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SkelRows } from './Skeleton';
 import { supabase } from '@/lib/supabase';
 import { ageLabel } from '@/lib/hours';
-import { SpinnerIcon } from './icons';
 
 interface Thread {
   stationId: string;
@@ -70,9 +70,7 @@ export function AdminThreads() {
 
   if (rows === null) {
     return (
-      <div className="flex justify-center py-10">
-        <SpinnerIcon className="h-5 w-5 text-brand" />
-      </div>
+      <SkelRows n={6} className="card p-4" />
     );
   }
 
