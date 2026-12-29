@@ -174,7 +174,7 @@ jobs:
             name=$(basename "$d")
             case "$name" in _*) continue;; esac
             echo "::group::$name"
-            if supabase functions deploy "$name" --project-ref "$SUPABASE_PROJECT_REF"; then
+            if supabase functions deploy "$name" --project-ref "$SUPABASE_PROJECT_REF" --yes; then
               echo "✔ $name"
             else
               echo "✗ $name"
