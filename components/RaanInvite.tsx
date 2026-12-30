@@ -18,26 +18,24 @@ export function RaanInvite({ signedIn }: { signedIn: boolean }) {
   const [clip, setClip] = useState<'taxi' | 'women'>('taxi');
 
   useEffect(() => {
-    const preview = new URLSearchParams(window.location.search).get('raan') === '1';
-    let seen = true;
-    try {
-      seen = localStorage.getItem(SEEN) === '1' || (!signedIn && !firstRunDone());
-    } catch {
-      /* تصفّحٌ خاصّ: لا يُتذكّر، فلا يُعرض في كلّ فتحة */
+    if (new URLSearchParams(window.location.search).get('raan') === '1') {
+      setShow(true);
+      return;
     }
-    setShow(preview || (!seen && raanInviteOpen()));
+    try {
+      if (!raanInviteOpen() || localStorage.getItem(SEEN) === '1') return;
+      if (!signedIn && !firstRunDone()) return;
+      // تُحسب بالظهور لا بالإغلاق: من ضغط «سجّل» أو أغلق التطبيقَ لا يراها ثانيةً
+      localStorage.setItem(SEEN, '1');
+    } catch {
+      return; // تصفّحٌ خاصّ: لا يُتذكّر، فلا يُعرض في كلّ فتحة
+    }
+    setShow(true);
     // عند الدخول وحدَه: لا تقفز في وجه من سجّل دخولَه أو أنهى البداية الآن
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function close() {
-    setShow(false);
-    try {
-      localStorage.setItem(SEEN, '1');
-    } catch {
-      /* لا يُتذكّر */
-    }
-  }
+  const close = () => setShow(false);
   useBackToClose(show, close);
 
   if (!show) return null;
