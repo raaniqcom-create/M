@@ -52,6 +52,9 @@ async function askPermission(): Promise<Permission> {
 // Second copy of the picker in SideMenu.tsx — keep the two in step.
 const TONE_NAMES: Record<Tone, string> = { '1': 'حادّة', '2': 'واضحة', '3': 'هادئة' };
 
+/** رآها أو اختار مدينتَه — فلا تُعرض ثانيةً. */
+export const firstRunDone = (): boolean => Boolean(localStorage.getItem(SEEN) || readChoice());
+
 export function FirstRun() {
   const [show, setShow] = useState(false);
   const [step, setStep] = useState(1);
@@ -67,7 +70,7 @@ export function FirstRun() {
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(SEEN) || readChoice()) return;
+      if (firstRunDone()) return;
     } catch {
       return; // private mode: never trap someone in a screen we cannot remember
     }

@@ -45,6 +45,7 @@ import { BottomDock } from '@/components/BottomDock';
 import { Sheet } from '@/components/Sheet';
 import { WaitingForStations } from '@/components/WaitingForStations';
 import { FirstRun } from '@/components/FirstRun';
+import { RaanInvite } from '@/components/RaanInvite';
 import { SearchBar, EMPTY_FILTERS, countActive, type Filters } from '@/components/SearchBar';
 import {
   BellIcon,
@@ -1093,6 +1094,7 @@ export default function HomePage() {
       </Sheet>
 
       {ready && !signedIn && <FirstRun />}
+      {ready && <RaanInvite signedIn={signedIn} />}
       <InstallPrompt />
       <SplashScreen ready={stations !== null || failed} />
     </>
