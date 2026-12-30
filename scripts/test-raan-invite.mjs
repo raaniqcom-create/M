@@ -9,7 +9,7 @@ assert.equal(raanInviteOpen(Date.parse('2027-03-01T00:00:00+03:00')), false);
 for (const p of ['ios', 'android', 'other']) assert.notEqual(RAAN_LINKS[p].rider, RAAN_LINKS[p].captain);
 const z = (f) => Number(readFileSync(at(f), 'utf8').match(/fixed inset-0 z-\[(\d+)\]/)[1]);
 assert.ok(z('components/RaanInvite.tsx') < z('components/FirstRun.tsx'), 'الدعوةُ تعلو طلبَ المدينة والإشعارات');
-for (const n of ['taxi', 'women']) {
+for (const n of ['taxi', 'captain', 'women']) {
   assert.ok(statSync(at(`public/promo/raan-${n}.mp4`)).size < 2_000_000, 'الفيديو أثقلُ من شبكة هاتف');
   assert.ok(statSync(at(`public/promo/raan-${n}.webp`)).size < 100_000);
 }

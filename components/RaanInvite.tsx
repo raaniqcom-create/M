@@ -9,13 +9,20 @@ import { XIcon } from './icons';
 
 const SEEN = 'raan-invite-seen';
 
+const OFFER = ['ران الآن في الفترة التجريبية', 'أول 5 رحلات يرجع مبلغها 100% رصيداً بمحفظتك بعد إكمال الخامسة'];
+const CLIPS = [
+  ['taxi', ...OFFER],
+  ['captain', 'كابتن؟ انتهى عصر العمولات', 'استلم طلباتك بلا عمولة، والاشتراك مجاناً بالفترة التجريبية'],
+  ['women', ...OFFER],
+];
+
 /** «سجّل في ران» — فيديو قصيرٌ يراه كلُّ داخلٍ مرّةً واحدة، ويُغلق من أوّل لحظة.
  *
  *  ولا يجتمع مع `FirstRun`: من يراها الآن (يختار مدينتَه وإشعاراتِه) يرى الدعوةَ في فتحته التالية.
- *  الفيديوهان يتناوبان: ران ثمّ النسائيّ. و`?raan=1` للمعاينة. */
+ *  الفيديوهاتُ تتعاقب: ران، ثمّ الكابتن، ثمّ النسائيّ. و`?raan=1` للمعاينة. */
 export function RaanInvite({ signedIn }: { signedIn: boolean }) {
   const [show, setShow] = useState(false);
-  const [clip, setClip] = useState<'taxi' | 'women'>('taxi');
+  const [at, setAt] = useState(0);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('raan') === '1') {
@@ -41,6 +48,7 @@ export function RaanInvite({ signedIn }: { signedIn: boolean }) {
   if (!show) return null;
 
   const { rider, captain } = RAAN_LINKS[detectPlatform()];
+  const [clip, title, text] = CLIPS[at];
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   return (
@@ -55,7 +63,7 @@ export function RaanInvite({ signedIn }: { signedIn: boolean }) {
         poster={`/promo/raan-${clip}.webp`}
         autoPlay={!still}
         muted
-        onEnded={() => setClip(clip === 'taxi' ? 'women' : 'taxi')}
+        onEnded={() => setAt((at + 1) % CLIPS.length)}
         playsInline
         aria-hidden="true"
         className="mx-auto min-h-0 w-full max-w-md flex-1 object-contain"
@@ -69,8 +77,8 @@ export function RaanInvite({ signedIn }: { signedIn: boolean }) {
         <XIcon className="h-5 w-5" />
       </button>
       <div className="mx-auto w-full max-w-md px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 text-center">
-        <p className="text-[15px] font-extrabold">ران الآن في الفترة التجريبية</p>
-        <p className="mt-1 text-balance text-[12.5px] font-bold text-white/85">أول 5 رحلات يرجع مبلغها 100% رصيداً بمحفظتك بعد إكمال الخامسة</p>
+        <p className="text-[15px] font-extrabold">{title}</p>
+        <p className="mt-1 text-balance text-[12.5px] font-bold text-white/85">{text}</p>
         <div className="mt-3 grid grid-cols-2 gap-2.5 text-[14px] font-extrabold">
           <a href={rider} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center rounded-full bg-white px-3 text-[#07402F]">
             سجّل راكب
