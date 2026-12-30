@@ -1094,7 +1094,7 @@ export default function HomePage() {
       </Sheet>
 
       {ready && !signedIn && <FirstRun />}
-      {ready && <RaanInvite signedIn={signedIn} />}
+      {ready && <RaanInvite signedIn={signedIn} role={role} />}
       <InstallPrompt />
       <SplashScreen ready={stations !== null || failed} />
     </>

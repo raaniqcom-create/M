@@ -6,6 +6,10 @@ const ANDROID = {
 };
 export const RAAN_LINKS = { ios: IOS, android: ANDROID, other: { rider: 'https://raan.app/', captain: 'https://raan.app/drive' } };
 
+/** تجربةٌ: لا يراها إلّا حسابُ الإدارة. لا تُطفأ قبل أن يعمل عرضُ «أول 5 رحلات» في ران
+ *  ويوافق صاحبُ المنصّة — الفيديوهان يَعِدان به. */
+export const RAAN_TRIAL = true;
+
 /** تتوقّف وحدَها إن نُسيت: عرضٌ انتهى ويبقى معروضاً كذبٌ على الناس. يُمدَّد من هنا. */
 const UNTIL = Date.parse('2027-03-01T00:00:00+03:00');
 export const raanInviteOpen = (now = Date.now()): boolean => now < UNTIL;
