@@ -65,12 +65,23 @@ export function Sheet({
       if (!p) return;
       stop.current();
       const h = p.offsetHeight;
+      // المغلقةُ لا تُحرَّك: إطارٌ مؤجَّلٌ يرسمها بارتفاعٍ قديمٍ بعد أن كبر ما فيها
+      // (وصلت المدنُ) فتظهر عالقةً في نصف الشاشة، و`inert` فلا تُغلق.
+      if (to === 'closed' && (y.current ?? h) >= h) {
+        paint(h, 0);
+        done?.();
+        return;
+      }
       stop.current = runSpring({
         from: y.current ?? h,
         to: to === 'open' ? 0 : h,
         velocity: v.current,
         onFrame: paint,
-        onDone: done,
+        onDone: () => {
+          // وقد يكبر ما فيها وهي تنزلق: يُقاس من جديدٍ عند النهاية.
+          if (to === 'closed') paint(p.offsetHeight, 0);
+          done?.();
+        },
       });
     },
     [paint]

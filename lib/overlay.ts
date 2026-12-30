@@ -53,3 +53,15 @@ export function useBackToClose(open: boolean, onBack: () => void) {
     };
   }, [open]);
 }
+
+/** يُنادي `run` حين لا يبقى شيءٌ مفتوحٌ فوق الصفحة — لما يظهر من تلقائه
+ *  فلا يقطع ورقةً فتحها المستخدمُ قبله. ويردّ دالّةَ إلغاء. */
+export function whenClear(run: () => void): () => void {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const look = () => {
+    if (stack.length) t = setTimeout(look, 300);
+    else run();
+  };
+  look();
+  return () => clearTimeout(t);
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useBackToClose } from '@/lib/overlay';
+import { useBackToClose, whenClear } from '@/lib/overlay';
 import { detectPlatform } from '@/lib/stores';
 import { raanInviteOpen, RAAN_LINKS, RAAN_TRIAL } from '@/lib/raanInvite';
 import type { Session } from '@/lib/useSession';
@@ -28,19 +28,23 @@ export function RaanInvite({ signedIn, role }: Pick<Session, 'signedIn' | 'role'
   const [at, setAt] = useState(0);
 
   useEffect(() => {
-    if (RAAN_TRIAL) {
-      setShow(role === 'admin');
-      return;
-    }
+    // الجلسةُ تُحسم بعد ثانيةٍ أو ثلاث، وقد فُتحت فيها ورقة: فتنتظر إغلاقَها.
+    if (RAAN_TRIAL) return role === 'admin' ? whenClear(() => setShow(true)) : undefined;
     try {
       if (!raanInviteOpen() || localStorage.getItem(SEEN) === '1') return;
       if (!signedIn && !firstRunDone()) return;
-      // تُحسب بالظهور لا بالإغلاق: من ضغط «سجّل» أو أغلق التطبيقَ لا يراها ثانيةً
-      localStorage.setItem(SEEN, '1');
     } catch {
       return; // تصفّحٌ خاصّ: لا يُتذكّر، فلا يُعرض في كلّ فتحة
     }
-    setShow(true);
+    return whenClear(() => {
+      try {
+        // تُحسب بالظهور لا بالإغلاق: من ضغط «سجّل» أو أغلق التطبيقَ لا يراها ثانيةً
+        localStorage.setItem(SEEN, '1');
+      } catch {
+        return;
+      }
+      setShow(true);
+    });
     // عند الدخول وحدَه: لا تقفز في وجه من سجّل دخولَه أو أنهى البداية الآن
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
